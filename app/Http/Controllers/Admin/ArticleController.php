@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Article;
+use App\Models\ArticleRevision;
 use App\Models\Category;
 use App\Models\District;
+use App\Models\Media;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\Services\ArticleService;
@@ -13,6 +15,7 @@ use App\Services\IndexNowService;
 use App\Services\SeoAnalyzerService;
 use App\Services\SeoSchemaService;
 use App\Support\ActivityLogger;
+use App\Support\BanglaHelper;
 use App\Support\CacheKeys;
 use App\Support\HtmlSanitizer;
 use Carbon\Carbon;
@@ -22,6 +25,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -126,6 +130,10 @@ class ArticleController extends Controller
         $article = Article::create($data);
         $article->tags()->sync($tagIds);
 
+        if (Schema::hasTable('article_revisions')) {
+            ArticleRevision::captureFor($article, $user->id, 'প্রাথমিক সংরক্ষণ');
+        }
+
         if ($article->status === 'published' && $this->indexNow->isAutoPingEnabled()) {
             $article->loadMissing(['category', 'subcategory']);
             $this->indexNow->submitUrls([url($article->url)]);
@@ -141,7 +149,7 @@ class ArticleController extends Controller
     public function edit(Request $request, Article $article): View
     {
         $this->authorize('update', $article);
-        $article->load(['tags', 'featuredImage']);
+        $article->load(['tags', 'featuredImage', 'category', 'subcategory']);
 
         return view('admin.articles.form', $this->formData($article, $request->user()));
     }
@@ -183,8 +191,20 @@ class ArticleController extends Controller
             'tag_count' => count($tagIds),
         ])['score'];
 
+        $contentChanged = $article->title !== ($data['title'] ?? '')
+            || (string) $article->excerpt !== (string) ($data['excerpt'] ?? '')
+            || (string) $article->body_html !== (string) ($data['body_html'] ?? '');
+
+        if ($contentChanged && Schema::hasTable('article_revisions') && $article->revisions()->count() === 0) {
+            ArticleRevision::captureFor($article, $article->author_id, 'পূর্ববর্তী সংস্করণ');
+        }
+
         $article->update($data);
         $article->tags()->sync($tagIds);
+
+        if ($contentChanged && Schema::hasTable('article_revisions')) {
+            ArticleRevision::captureFor($article, $user->id, 'আপডেট সংরক্ষণ');
+        }
 
         if ($article->status === 'published' && $this->indexNow->isAutoPingEnabled()) {
             $article->loadMissing(['category', 'subcategory']);
@@ -511,6 +531,154 @@ class ArticleController extends Controller
         return response()->json(['items' => $items]);
     }
 
+    public function revisions(Request $request, Article $article): JsonResponse
+    {
+        $this->authorize('update', $article);
+
+        $tz = (string) config('news.brand.display_timezone', 'Asia/Dhaka');
+        $items = $article->revisions()
+            ->with('editor:id,name,name_bn')
+            ->limit(25)
+            ->get()
+            ->map(fn (ArticleRevision $rev): array => [
+                'id' => $rev->id,
+                'title' => $rev->title,
+                'kicker' => $rev->kicker ?? '',
+                'excerpt' => $rev->excerpt ?? '',
+                'body_html' => $rev->body_html,
+                'meta_title' => $rev->meta_title ?? '',
+                'meta_description' => $rev->meta_description ?? '',
+                'focus_keyword' => $rev->focus_keyword ?? '',
+                'word_count' => (int) $rev->word_count,
+                'word_count_bn' => BanglaHelper::toBnDigits((int) $rev->word_count),
+                'note' => $rev->note ?: 'সংরক্ষণ',
+                'editor_name' => $rev->editor ? ($rev->editor->name_bn ?: $rev->editor->name) : 'স্টাফ',
+                'created_at_bn' => $rev->created_at ? BanglaHelper::relativeTimeBn($rev->created_at) : '',
+                'created_at_exact' => $rev->created_at
+                    ? BanglaHelper::toBnDigits($rev->created_at->copy()->setTimezone($tz)->format('d/m/Y H:i'))
+                    : '',
+            ])
+            ->values()
+            ->all();
+
+        return response()->json([
+            'items' => $items,
+            'count' => count($items),
+        ]);
+    }
+
+    public function restoreRevision(Request $request, Article $article, ArticleRevision $revision): JsonResponse
+    {
+        $this->authorize('update', $article);
+        if ((int) $revision->article_id !== (int) $article->id) {
+            abort(404);
+        }
+
+        $user = $request->user();
+        ArticleRevision::captureFor($article, $user?->id, 'রিস্টোরের পূর্বের ব্যাকআপ');
+
+        $article->fill([
+            'kicker' => $revision->kicker,
+            'title' => $revision->title,
+            'excerpt' => $revision->excerpt,
+            'body_html' => $revision->body_html,
+            'meta_title' => $revision->meta_title,
+            'meta_description' => $revision->meta_description,
+            'focus_keyword' => $revision->focus_keyword,
+        ]);
+        $article->seo_score = $this->seoAnalyzer->scoreArticle($article);
+        $article->save();
+
+        ActivityLogger::log('article.revision_restored', "রিভিশন #{$revision->id} পুনরুদ্ধার করা হয়েছে: {$article->title}", $article);
+
+        return response()->json([
+            'message' => 'রিভিশন সফলভাবে পুনরুদ্ধার করা হয়েছে।',
+            'restored' => [
+                'kicker' => $article->kicker ?? '',
+                'title' => $article->title ?? '',
+                'excerpt' => $article->excerpt ?? '',
+                'body_html' => $article->body_html ?? '',
+                'meta_title' => $article->meta_title ?? '',
+                'meta_description' => $article->meta_description ?? '',
+                'focus_keyword' => $article->focus_keyword ?? '',
+                'seo_score' => (int) $article->seo_score,
+            ],
+            'revisions_count' => $article->revisions()->count(),
+        ]);
+    }
+
+    public function autosave(Request $request, Article $article): JsonResponse
+    {
+        $this->authorize('update', $article);
+
+        $user = $request->user();
+        $validated = $request->validate([
+            'kicker' => ['nullable', 'string', 'max:120'],
+            'title' => ['required', 'string', 'max:300'],
+            'excerpt' => ['nullable', 'string', 'max:1000'],
+            'body_html' => ['required', 'string'],
+            'meta_title' => ['nullable', 'string', 'max:180'],
+            'meta_description' => ['nullable', 'string', 'max:300'],
+            'focus_keyword' => ['nullable', 'string', 'max:120'],
+            'manual_snapshot' => ['nullable', 'boolean'],
+            'note' => ['nullable', 'string', 'max:160'],
+        ]);
+
+        $allowTrusted = $user->hasRole('super_admin') && $request->boolean('allow_trusted_code');
+        $cleanBody = $this->sanitizer->clean($validated['body_html'], $allowTrusted);
+
+        // If already published/scheduled, NEVER silently overwrite live public copy — save a safe revision snapshot instead!
+        if ($article->status !== 'draft') {
+            $snapshot = new Article([
+                'kicker' => $validated['kicker'] ?? $article->kicker,
+                'title' => $validated['title'],
+                'excerpt' => $validated['excerpt'] ?? $article->excerpt,
+                'body_html' => $cleanBody,
+                'meta_title' => $validated['meta_title'] ?? $article->meta_title,
+                'meta_description' => $validated['meta_description'] ?? $article->meta_description,
+                'focus_keyword' => $validated['focus_keyword'] ?? $article->focus_keyword,
+            ]);
+            $snapshot->id = $article->id;
+
+            $note = trim((string) ($validated['note'] ?? ''))
+                ?: ($request->boolean('manual_snapshot') ? 'ম্যানুয়াল স্ন্যাপশট' : 'অটো-সেভ খসড়া (লাইভ অপরিবর্তিত)');
+            ArticleRevision::captureFor($snapshot, $user->id, $note);
+
+            return response()->json([
+                'mode' => 'revision_snapshot',
+                'saved_at' => BanglaHelper::toBnDigits(now()->setTimezone((string) config('news.brand.display_timezone', 'Asia/Dhaka'))->format('H:i:s')),
+                'message' => 'প্রকাশিত সংবাদ সুরক্ষিত রেখে রিভিশন স্ন্যাপশট সংরক্ষণ করা হয়েছে।',
+                'revisions_count' => $article->revisions()->count(),
+            ]);
+        }
+
+        // Draft articles update directly in DB safely
+        $article->fill([
+            'kicker' => $validated['kicker'] ?? $article->kicker,
+            'title' => $validated['title'],
+            'excerpt' => $validated['excerpt'] ?? $article->excerpt,
+            'body_html' => $cleanBody,
+            'meta_title' => $validated['meta_title'] ?? $article->meta_title,
+            'meta_description' => $validated['meta_description'] ?? $article->meta_description,
+            'focus_keyword' => $validated['focus_keyword'] ?? $article->focus_keyword,
+        ]);
+        $article->seo_score = $this->seoAnalyzer->scoreArticle($article);
+        $article->save();
+
+        if ($request->boolean('manual_snapshot')) {
+            $note = trim((string) ($validated['note'] ?? '')) ?: 'ম্যানুয়াল স্ন্যাপশট';
+            ArticleRevision::captureFor($article, $user->id, $note);
+        }
+
+        return response()->json([
+            'mode' => 'draft_saved',
+            'saved_at' => BanglaHelper::toBnDigits(now()->setTimezone((string) config('news.brand.display_timezone', 'Asia/Dhaka'))->format('H:i:s')),
+            'seo_score' => (int) $article->seo_score,
+            'message' => 'খসড়া স্বয়ংক্রিয়ভাবে সার্ভারে সংরক্ষিত হয়েছে।',
+            'revisions_count' => $article->revisions()->count(),
+        ]);
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -621,6 +789,10 @@ class ArticleController extends Controller
             'district_id' => $article->district_id,
             'featured_image_id' => $article->featured_image_id,
             'featured_image_url' => $article->featuredImage?->path ? "/img/resize/lead_lg/{$article->featuredImage->path}" : null,
+            'featured_image_credit' => $article->featuredImage?->credit ?? '',
+            'featured_image_dims' => ($article->featuredImage?->width && $article->featuredImage?->height)
+                ? "{$article->featuredImage->width}×{$article->featuredImage->height} px"
+                : '',
             'kicker' => $article->kicker ?? '',
             'title' => $article->title ?? '',
             'excerpt' => $article->excerpt ?? '',
@@ -668,6 +840,16 @@ class ArticleController extends Controller
                 'canUseTrustedScripts' => $user->hasRole('super_admin'),
                 'siteName' => $this->seoSchemaService->siteName(),
                 'siteHost' => parse_url(url('/'), PHP_URL_HOST) ?: 'banglamail.local',
+                'revisionsCount' => ($article->exists && Schema::hasTable('article_revisions'))
+                    ? $article->revisions()->count()
+                    : 0,
+                'previewUrl' => $article->exists
+                    ? ($article->status === 'published' ? url($article->url) : route('admin.articles.preview', $article))
+                    : null,
+                'revisionsUrl' => $article->exists ? route('admin.articles.revisions', $article) : null,
+                'autosaveUrl' => $article->exists ? route('admin.articles.autosave', $article) : null,
+                'mediaIndexUrl' => route('admin.media.index'),
+                'mediaFolders' => Media::FOLDERS,
             ],
         ];
     }

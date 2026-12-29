@@ -3,6 +3,7 @@ import { createApp } from 'vue';
 
 const adminIslandRegistry = {
     AdminDashboard: () => import('./admin/AdminDashboard.vue'),
+    AdminMediaManager: () => import('./admin/AdminMediaManager.vue'),
     AdminSeoCenter: () => import('./admin/AdminSeoCenter.vue'),
     ArticleEditor: () => import('./admin/ArticleEditor.vue'),
     RichTextEditor: () => import('./admin/CustomRichEditor.vue'),

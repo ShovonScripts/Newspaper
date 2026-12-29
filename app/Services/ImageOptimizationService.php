@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Article;
 use App\Models\Media;
+use Illuminate\Support\Facades\Storage;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
 use InvalidArgumentException;
@@ -136,6 +137,106 @@ class ImageOptimizationService
         if (is_file($cached)) {
             @unlink($cached);
         }
+    }
+
+    /**
+     * Applies editorial crop, rotate, flip, or max-width optimization to a stored Media record using PHP GD.
+     *
+     * @param  array{
+     *     crop?: array{x: float|int, y: float|int, w: float|int, h: float|int}|null,
+     *     rotate?: int|null,
+     *     flip?: string|null,
+     *     optimize?: bool
+     * }  $ops
+     * @return array{width: int, height: int, size_bytes: int}
+     */
+    public function transformImage(Media $media, array $ops): array
+    {
+        $cleanRelative = $this->sanitizeRelativePath($media->path);
+        $disk = Storage::disk($media->disk ?: 'public');
+        $fullPath = $disk->path($cleanRelative);
+        $mediaRoot = realpath($disk->path('media'));
+        $resolved = realpath($fullPath);
+
+        if ($mediaRoot === false || $resolved === false || ! is_file($resolved)) {
+            throw new NotFoundHttpException('Source image not found.');
+        }
+
+        $rootPrefix = rtrim($mediaRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
+        if (! str_starts_with($resolved, $rootPrefix)) {
+            throw new NotFoundHttpException('Access outside media root is forbidden.');
+        }
+
+        $image = $this->manager()->read($resolved);
+
+        if (! empty($ops['rotate']) && in_array((int) $ops['rotate'], [90, 180, 270], true)) {
+            // Intervention v3 rotates counter-clockwise on positive degrees; negate for clockwise UI expectation.
+            $image->rotate(-((int) $ops['rotate']));
+        }
+
+        if (! empty($ops['flip'])) {
+            if ($ops['flip'] === 'horizontal') {
+                $image->flop();
+            } elseif ($ops['flip'] === 'vertical') {
+                $image->flip();
+            }
+        }
+
+        if (! empty($ops['crop']) && is_array($ops['crop'])) {
+            $imgW = $image->width();
+            $imgH = $image->height();
+
+            $xPct = max(0.0, min(95.0, (float) ($ops['crop']['x'] ?? 0)));
+            $yPct = max(0.0, min(95.0, (float) ($ops['crop']['y'] ?? 0)));
+            $wPct = max(5.0, min(100.0 - $xPct, (float) ($ops['crop']['w'] ?? 100)));
+            $hPct = max(5.0, min(100.0 - $yPct, (float) ($ops['crop']['h'] ?? 100)));
+
+            $pxX = (int) round(($xPct / 100.0) * $imgW);
+            $pxY = (int) round(($yPct / 100.0) * $imgH);
+            $pxW = max(32, min($imgW - $pxX, (int) round(($wPct / 100.0) * $imgW)));
+            $pxH = max(32, min($imgH - $pxY, (int) round(($hPct / 100.0) * $imgH)));
+
+            $image->crop($pxW, $pxH, $pxX, $pxY);
+        }
+
+        if (! empty($ops['optimize']) && $image->width() > 1920) {
+            $image->scaleDown(width: 1920);
+        }
+
+        $encoded = match ($media->mime_type) {
+            'image/png' => $image->toPng(),
+            'image/webp' => $image->toWebp(84),
+            default => $image->toJpeg(85),
+        };
+        $encoded->save($resolved);
+
+        clearstatcache(true, $resolved);
+        $newWidth = $image->width();
+        $newHeight = $image->height();
+        $newSize = (int) (@filesize($resolved) ?: $media->size_bytes);
+
+        $media->update([
+            'width' => $newWidth,
+            'height' => $newHeight,
+            'size_bytes' => $newSize,
+        ]);
+
+        // Purge cached resize variants and any related article OG banners
+        $this->purgeForPath($cleanRelative);
+        $articleIds = Article::query()
+            ->where('featured_image_id', $media->id)
+            ->pluck('id');
+        foreach ($articleIds as $articleId) {
+            $this->purgeOgBanner((int) $articleId);
+        }
+
+        $this->preGeneratePresets($media);
+
+        return [
+            'width' => $newWidth,
+            'height' => $newHeight,
+            'size_bytes' => $newSize,
+        ];
     }
 
     private function sanitizeRelativePath(string $path): string

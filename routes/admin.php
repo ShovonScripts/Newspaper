@@ -62,16 +62,23 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                 ->name('articles.restore');
         });
 
-        // Draft/Scheduled Article Preview (policy enforced in controller)
+        // Draft/Scheduled Article Preview, Revision History & Safe Server Autosave (policy enforced in controller)
         Route::get('/articles/{article}/preview', [ArticleController::class, 'preview'])->name('articles.preview');
+        Route::get('/articles/{article}/revisions', [ArticleController::class, 'revisions'])->name('articles.revisions');
+        Route::post('/articles/{article}/revisions/{revision}/restore', [ArticleController::class, 'restoreRevision'])
+            ->whereNumber('revision')
+            ->name('articles.revisions.restore');
+        Route::post('/articles/{article}/autosave', [ArticleController::class, 'autosave'])->name('articles.autosave');
 
         // Articles CRUD (fine-grained RBAC enforced in controller + ArticlePolicy)
         Route::resource('articles', ArticleController::class)->except(['show']);
 
-        // Media library (all staff can list, upload & update metadata; editor+ can delete)
+        // Media library (all staff can list, upload, update metadata & move folders; editor+ can delete)
         Route::get('/media', [MediaController::class, 'index'])->name('media.index');
         Route::post('/media', [MediaController::class, 'store'])->name('media.store');
+        Route::post('/media/bulk', [MediaController::class, 'bulk'])->name('media.bulk');
         Route::put('/media/{media}', [MediaController::class, 'update'])->name('media.update');
+        Route::post('/media/{media}/transform', [MediaController::class, 'transform'])->name('media.transform');
         Route::delete('/media/{media}', [MediaController::class, 'destroy'])
             ->middleware('role:super_admin,editor')
             ->name('media.destroy');
