@@ -9,7 +9,11 @@ function syncFromDom() {
 
 function toggle() {
     const nextDark = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.add('theme-transitioning');
     document.documentElement.classList.toggle('dark', nextDark);
+    setTimeout(() => {
+        document.documentElement.classList.remove('theme-transitioning');
+    }, 200);
     try {
         localStorage.setItem('theme', nextDark ? 'dark' : 'light');
     } catch {

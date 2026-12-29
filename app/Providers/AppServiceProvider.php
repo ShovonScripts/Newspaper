@@ -5,16 +5,20 @@ namespace App\Providers;
 use App\Models\AdSlot;
 use App\Models\Article;
 use App\Models\Category;
+use App\Models\Page;
 use App\Models\PhotoGallery;
 use App\Models\Poll;
+use App\Models\SeoRedirect;
 use App\Models\SiteSetting;
 use App\Models\Tag;
 use App\Models\Video;
 use App\Observers\AdSlotObserver;
 use App\Observers\ArticleObserver;
 use App\Observers\CategoryObserver;
+use App\Observers\PageObserver;
 use App\Observers\PhotoGalleryObserver;
 use App\Observers\PollObserver;
+use App\Observers\SeoRedirectObserver;
 use App\Observers\SiteSettingObserver;
 use App\Observers\TagObserver;
 use App\Observers\VideoObserver;
@@ -41,8 +45,10 @@ class AppServiceProvider extends ServiceProvider
         Video::observe(VideoObserver::class);
         AdSlot::observe(AdSlotObserver::class);
         SiteSetting::observe(SiteSettingObserver::class);
+        Page::observe(PageObserver::class);
         PhotoGallery::observe(PhotoGalleryObserver::class);
         Poll::observe(PollObserver::class);
+        SeoRedirect::observe(SeoRedirectObserver::class);
 
         View::composer(['layouts.app', 'components.trending-bar', 'components.ad-slot', 'pages.article'], PublicLayoutComposer::class);
 

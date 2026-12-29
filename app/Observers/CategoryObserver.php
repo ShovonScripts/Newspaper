@@ -22,6 +22,7 @@ class CategoryObserver
     {
         Cache::forget(CacheKeys::NAV_CATEGORIES);
         Cache::forget(CacheKeys::HOME_PAYLOAD);
+        Cache::forget(CacheKeys::FEED_SITEMAP);
         for ($page = 1; $page <= 3; $page++) {
             Cache::forget(CacheKeys::categoryPage($category->slug, $page));
         }

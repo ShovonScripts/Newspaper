@@ -34,7 +34,8 @@ class PageController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validatePage($request);
-        $data['body_html'] = $this->sanitizer->clean($data['body_html']);
+        $allowTrusted = ($request->user()?->hasRole('super_admin') ?? false) && $request->boolean('allow_trusted_code');
+        $data['body_html'] = $this->sanitizer->clean($data['body_html'], $allowTrusted);
         $page = Page::create($data);
         ActivityLogger::log('page.created', "পেজ তৈরি: {$page->title_bn}", $page);
 
@@ -49,7 +50,8 @@ class PageController extends Controller
     public function update(Request $request, Page $page): RedirectResponse
     {
         $data = $this->validatePage($request, $page);
-        $data['body_html'] = $this->sanitizer->clean($data['body_html']);
+        $allowTrusted = ($request->user()?->hasRole('super_admin') ?? false) && $request->boolean('allow_trusted_code');
+        $data['body_html'] = $this->sanitizer->clean($data['body_html'], $allowTrusted);
         $page->update($data);
         ActivityLogger::log('page.updated', "পেজ আপডেট: {$page->title_bn}", $page);
 

@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\PhotoGalleryController;
 use App\Http\Controllers\Admin\PollController;
 use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Admin\SeoController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\SystemToolsController;
 use App\Http\Controllers\Admin\TagController;
@@ -32,6 +33,11 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
     Route::middleware(['auth', 'active_user'])->group(function (): void {
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard/data', [DashboardController::class, 'data'])->name('dashboard.data');
+        Route::post('/dashboard/quick-draft', [DashboardController::class, 'quickDraft'])->name('dashboard.quick-draft');
+        Route::post('/dashboard/quick-action', [DashboardController::class, 'quickAction'])
+            ->middleware('role:super_admin,editor')
+            ->name('dashboard.quick-action');
 
         // Personal Profile & Password
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -99,10 +105,24 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
 
             Route::post('/cache/clear', [CacheController::class, 'clear'])->name('cache.clear');
             Route::post('/system/run-scheduler', [SystemToolsController::class, 'runScheduler'])->name('system.run-scheduler');
+
+            // SEO Command Center (Editorial SEO Audit, Redirects, Sitemaps & IndexNow)
+            Route::get('/seo', [SeoController::class, 'index'])->name('seo.index');
+            Route::post('/seo/articles/{article}/quick-update', [SeoController::class, 'quickUpdateArticle'])->name('seo.articles.quick-update');
+            Route::post('/seo/articles/recalculate', [SeoController::class, 'recalculateScores'])->name('seo.articles.recalculate');
+            Route::put('/seo/categories/{category}', [SeoController::class, 'updateCategorySeo'])->name('seo.categories.update');
+            Route::post('/seo/redirects', [SeoController::class, 'storeRedirect'])->name('seo.redirects.store');
+            Route::post('/seo/redirects/{redirect}/toggle', [SeoController::class, 'toggleRedirect'])->name('seo.redirects.toggle');
+            Route::delete('/seo/redirects/{redirect}', [SeoController::class, 'destroyRedirect'])->name('seo.redirects.destroy');
+            Route::post('/seo/sitemaps/refresh', [SeoController::class, 'refreshSitemaps'])->name('seo.sitemaps.refresh');
+            Route::post('/seo/indexnow/ping', [SeoController::class, 'pingIndexNow'])->name('seo.indexnow.ping');
         });
 
         // Super Admin only
         Route::middleware('role:super_admin')->group(function (): void {
+            Route::put('/seo/settings', [SeoController::class, 'updateSettings'])->name('seo.settings.update');
+            Route::put('/seo/robots', [SeoController::class, 'updateRobots'])->name('seo.robots.update');
+            Route::post('/seo/indexnow/generate-key', [SeoController::class, 'generateIndexNowKey'])->name('seo.indexnow.generate-key');
             Route::delete('/articles/{id}/force', [ArticleController::class, 'forceDelete'])
                 ->whereNumber('id')
                 ->name('articles.force-delete');

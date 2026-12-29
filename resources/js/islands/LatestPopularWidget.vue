@@ -14,35 +14,70 @@ const props = defineProps({
 });
 
 const activeTab = ref('latest');
-const popularItems = ref(props.popular);
+const popularWindow = ref('24h');
+const popularCache = ref({
+    '24h': props.popular,
+    '7d': null,
+});
+const loadingWindow = ref(false);
 
-const currentItems = computed(() =>
-    activeTab.value === 'latest' ? props.latest.slice(0, 5) : popularItems.value.slice(0, 5)
-);
+const currentItems = computed(() => {
+    if (activeTab.value === 'latest') {
+        return props.latest.slice(0, 5);
+    }
+    const items = popularCache.value[popularWindow.value];
+    return Array.isArray(items) ? items.slice(0, 5) : [];
+});
+
+async function fetchPopular(win) {
+    loadingWindow.value = true;
+    try {
+        const res = await fetch(`/api/v1/news/popular?window=${encodeURIComponent(win)}&limit=5`, {
+            headers: { Accept: 'application/json' },
+        });
+        if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.items)) {
+                popularCache.value[win] = data.items;
+            }
+        }
+    } catch {
+        // Keep previous state safely.
+    } finally {
+        loadingWindow.value = false;
+    }
+}
 
 async function selectTab(tab) {
     activeTab.value = tab;
-    if (tab === 'popular' && popularItems.value.length === 0) {
-        try {
-            const res = await fetch('/api/v1/news/popular?window=24h&limit=5', {
-                headers: { Accept: 'application/json' },
-            });
-            if (res.ok) {
-                const data = await res.json();
-                if (Array.isArray(data.items)) {
-                    popularItems.value = data.items;
-                }
-            }
-        } catch {
-            // Keep empty safely.
-        }
+    if (tab === 'popular' && (!popularCache.value[popularWindow.value] || popularCache.value[popularWindow.value].length === 0)) {
+        await fetchPopular(popularWindow.value);
+    }
+}
+
+async function selectPopularWindow(win) {
+    popularWindow.value = win;
+    if (!Array.isArray(popularCache.value[win])) {
+        await fetchPopular(win);
+    }
+}
+
+function handleTabKeydown(event) {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        selectTab(activeTab.value === 'latest' ? 'popular' : 'latest');
     }
 }
 </script>
 
 <template>
     <div class="border border-line rounded-md overflow-hidden bg-card shadow-xs">
-        <div class="relative grid grid-cols-2 text-sm font-bold bg-muted" role="tablist" aria-label="সর্বশেষ এবং জনপ্রিয় সংবাদ">
+        <div
+            class="relative grid grid-cols-2 text-sm font-bold bg-muted"
+            role="tablist"
+            aria-label="সর্বশেষ এবং জনপ্রিয় সংবাদ"
+            @keydown="handleTabKeydown"
+        >
             <!-- Hardware-accelerated sliding tab indicator pill -->
             <span
                 aria-hidden="true"
@@ -72,25 +107,53 @@ async function selectTab(tab) {
             </button>
         </div>
 
+        <!-- 24h / 7d window filter inside Popular tab -->
+        <div
+            v-if="activeTab === 'popular'"
+            class="flex items-center justify-end gap-1.5 px-3 py-1.5 bg-muted/60 border-b border-line text-[11px]"
+        >
+            <button
+                type="button"
+                @click="selectPopularWindow('24h')"
+                class="px-2 py-0.5 rounded-full transition-colors cursor-pointer"
+                :class="popularWindow === '24h' ? 'bg-crimson text-white font-semibold' : 'text-ink-secondary hover:text-ink'"
+            >
+                ২৪ ঘণ্টা
+            </button>
+            <button
+                type="button"
+                @click="selectPopularWindow('7d')"
+                class="px-2 py-0.5 rounded-full transition-colors cursor-pointer"
+                :class="popularWindow === '7d' ? 'bg-crimson text-white font-semibold' : 'text-ink-secondary hover:text-ink'"
+            >
+                সাত দিন
+            </button>
+        </div>
+
         <Transition name="morph-panel" mode="out-in">
-            <ul :key="activeTab" class="divide-y divide-line">
-                <li v-for="(item, idx) in currentItems" :key="item.id">
-                    <a :href="item.url" class="flex items-start gap-3 px-3 py-3 hover:bg-muted/60 transition-colors group">
-                        <span
-                            class="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-xs font-bold mt-0.5"
-                            :class="idx === 0 ? 'bg-crimson text-white' : 'bg-muted text-ink border border-line'"
-                        >
-                            {{ toBnDigits(idx + 1) }}
-                        </span>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-[13.5px] leading-[1.45] font-semibold text-ink group-hover:text-crimson transition-colors line-clamp-2">
-                                {{ item.title }}
-                            </p>
-                            <span class="text-[11px] text-ink-secondary">{{ item.relative_time_bn }}</span>
-                        </div>
-                    </a>
+            <ul :key="`${activeTab}-${popularWindow}`" role="tabpanel" class="divide-y divide-line">
+                <li v-if="loadingWindow" class="px-4 py-6 text-center text-xs text-ink-secondary">
+                    লোড হচ্ছে...
                 </li>
-                <li v-if="!currentItems.length" class="px-4 py-6 text-center text-xs text-ink-secondary">
+                <template v-else-if="currentItems.length">
+                    <li v-for="(item, idx) in currentItems" :key="item.id">
+                        <a :href="item.url" class="flex items-start gap-3 px-3 py-3 hover:bg-muted/60 transition-colors group">
+                            <span
+                                class="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-xs font-bold mt-0.5"
+                                :class="idx === 0 ? 'bg-crimson text-white' : 'bg-muted text-ink border border-line'"
+                            >
+                                {{ toBnDigits(idx + 1) }}
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-[13.5px] leading-[1.45] font-semibold text-ink group-hover:text-crimson transition-colors line-clamp-2">
+                                    {{ item.title }}
+                                </p>
+                                <span class="text-[11px] text-ink-secondary">{{ item.relative_time_bn }}</span>
+                            </div>
+                        </a>
+                    </li>
+                </template>
+                <li v-else class="px-4 py-6 text-center text-xs text-ink-secondary">
                     কোনো সংবাদ পাওয়া যায়নি।
                 </li>
             </ul>

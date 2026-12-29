@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\ActivityLogger;
+use App\Support\HtmlSanitizer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,6 +14,9 @@ use Illuminate\Support\Str;
 
 class ProfileController extends Controller
 {
+    public function __construct(
+        private readonly HtmlSanitizer $sanitizer
+    ) {}
     public function edit(Request $request): View
     {
         return view('admin.profile.edit', ['user' => $request->user()]);
@@ -26,9 +30,11 @@ class ProfileController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'name_bn' => ['nullable', 'string', 'max:120'],
             'designation_bn' => ['nullable', 'string', 'max:120'],
-            'bio' => ['nullable', 'string', 'max:1000'],
+            'bio' => ['nullable', 'string', 'max:5000'],
             'avatar' => ['nullable', 'file', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
         ]);
+
+        $data['bio'] = ! empty($data['bio']) ? $this->sanitizer->clean($data['bio']) : null;
 
         if ($request->hasFile('avatar')) {
             if ($user->avatar_path) {

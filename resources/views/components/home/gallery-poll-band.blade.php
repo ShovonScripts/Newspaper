@@ -20,7 +20,7 @@
                 @endphp
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
                     {{-- Lead Featured Album --}}
-                    <a href="{{ $leadGallery->url }}" class="md:col-span-7 group block rounded-lg overflow-hidden border border-line bg-card">
+                    <a href="{{ $leadGallery->url }}" class="md:col-span-7 group card-smooth block rounded-lg overflow-hidden border border-line bg-card">
                         <div class="relative aspect-video bg-muted overflow-hidden">
                             @if ($leadGallery->cover_path)
                                 <img
@@ -53,7 +53,7 @@
                     {{-- 4 Side Albums --}}
                     <div class="md:col-span-5 grid grid-cols-2 gap-3">
                         @foreach ($sideGalleries as $gal)
-                            <a href="{{ $gal->url }}" class="group block rounded-md overflow-hidden border border-line bg-card">
+                            <a href="{{ $gal->url }}" class="group card-smooth block rounded-md overflow-hidden border border-line bg-card">
                                 <div class="relative aspect-video bg-muted overflow-hidden">
                                     @if ($gal->cover_path)
                                         <img

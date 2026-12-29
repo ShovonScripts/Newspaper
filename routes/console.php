@@ -24,6 +24,7 @@ Artisan::command('news:publish-scheduled', function () {
             CacheKeys::BREAKING_LATEST,
             CacheKeys::WIDGET_LATEST,
             CacheKeys::FEED_RSS,
+            CacheKeys::FEED_SITEMAP,
             CacheKeys::FEED_SITEMAP_NEWS,
         ] as $key) {
             Cache::forget($key);

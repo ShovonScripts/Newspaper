@@ -28,7 +28,7 @@
                     @endif
                     <h1 class="text-2xl sm:text-3xl font-bold text-ink leading-[1.3]">{{ $gallery->title }}</h1>
                     @if ($gallery->description)
-                        <p class="text-sm sm:text-base text-ink-secondary leading-relaxed">{{ $gallery->description }}</p>
+                        <div class="article-body text-sm sm:text-base text-ink-secondary leading-relaxed">{!! $gallery->description !!}</div>
                     @endif
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-secondary pt-1">
                         @if ($gallery->photographer_name)

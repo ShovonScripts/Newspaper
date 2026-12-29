@@ -3,7 +3,7 @@
         @if ($paginator->onFirstPage())
             <span class="px-3.5 py-2 rounded border border-line text-xs text-ink-secondary/50 bg-muted cursor-not-allowed">পূর্ববর্তী</span>
         @else
-            <a href="{{ $paginator->previousPageUrl() }}" class="px-3.5 py-2 rounded border border-line text-xs font-medium text-ink bg-card hover:bg-crimson hover:text-white hover:border-crimson transition-colors">
+            <a href="{{ $paginator->previousPageUrl() }}" class="btn-tactile px-3.5 py-2 rounded border border-line text-xs font-medium text-ink bg-card hover:bg-crimson hover:text-white hover:border-crimson">
                 পূর্ববর্তী
             </a>
         @endif
@@ -19,14 +19,14 @@
                     {{ \App\Support\BanglaHelper::toBnDigits($page) }}
                 </span>
             @else
-                <a href="{{ $paginator->url($page) }}" class="w-9 h-9 rounded border border-line bg-card text-ink text-xs font-medium flex items-center justify-center hover:border-crimson hover:text-crimson transition-colors">
+                <a href="{{ $paginator->url($page) }}" class="btn-tactile w-9 h-9 rounded border border-line bg-card text-ink text-xs font-medium flex items-center justify-center hover:border-crimson hover:text-crimson">
                     {{ \App\Support\BanglaHelper::toBnDigits($page) }}
                 </a>
             @endif
         @endfor
 
         @if ($paginator->hasMorePages())
-            <a href="{{ $paginator->nextPageUrl() }}" class="px-3.5 py-2 rounded border border-line text-xs font-medium text-ink bg-card hover:bg-crimson hover:text-white hover:border-crimson transition-colors">
+            <a href="{{ $paginator->nextPageUrl() }}" class="btn-tactile px-3.5 py-2 rounded border border-line text-xs font-medium text-ink bg-card hover:bg-crimson hover:text-white hover:border-crimson">
                 পরবর্তী
             </a>
         @else

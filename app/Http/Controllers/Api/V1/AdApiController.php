@@ -14,7 +14,7 @@ class AdApiController extends Controller
 {
     public function impression(Request $request, AdSlot $ad): Response
     {
-        if (! $ad->is_active) {
+        if ($ad->schedule_status !== 'running') {
             return response()->noContent();
         }
 

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
 
 const props = defineProps({
     stickyAd: {
@@ -61,6 +61,10 @@ function onKeydown(e) {
     }
 }
 
+watch(showSticky, (visible) => {
+    document.documentElement.classList.toggle('has-sticky-ad', Boolean(visible));
+});
+
 onMounted(() => {
     window.addEventListener('keydown', onKeydown);
 
@@ -80,6 +84,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
     window.removeEventListener('keydown', onKeydown);
     clearTimeout(popupTimer);
+    document.documentElement.classList.remove('has-sticky-ad');
 });
 </script>
 

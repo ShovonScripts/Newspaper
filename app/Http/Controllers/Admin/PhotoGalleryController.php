@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\PhotoGallery;
 use App\Support\ActivityLogger;
+use App\Support\HtmlSanitizer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,6 +16,9 @@ use Illuminate\Validation\Rule;
 
 class PhotoGalleryController extends Controller
 {
+    public function __construct(
+        private readonly HtmlSanitizer $sanitizer
+    ) {}
     public function index(Request $request): View
     {
         $q = trim((string) $request->query('q', ''));
@@ -166,7 +170,7 @@ class PhotoGalleryController extends Controller
         $data = $request->validate([
             'title' => ['required', 'string', 'max:250'],
             'slug' => ['nullable', 'string', 'max:260'],
-            'description' => ['nullable', 'string', 'max:3000'],
+            'description' => ['nullable', 'string', 'max:10000'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'cover_media_id' => ['nullable', 'integer', 'exists:media,id'],
             'photographer_name' => ['nullable', 'string', 'max:120'],
@@ -178,6 +182,11 @@ class PhotoGalleryController extends Controller
             'items.*.credit' => ['nullable', 'string', 'max:120'],
             'items.*.sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
+
+        $allowTrusted = ($request->user()?->hasRole('super_admin') ?? false) && $request->boolean('allow_trusted_code');
+        $data['description'] = ! empty($data['description'])
+            ? $this->sanitizer->clean($data['description'], $allowTrusted)
+            : null;
 
         $data['is_featured'] = $request->boolean('is_featured');
         $data['items'] = array_values($data['items'] ?? []);

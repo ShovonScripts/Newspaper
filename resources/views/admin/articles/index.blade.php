@@ -59,6 +59,8 @@
         <select name="sort" class="h-9 rounded border border-line bg-surface px-2.5">
             <option value="latest" @selected($filters['sort'] === 'latest')>নতুন প্রথমে</option>
             <option value="views" @selected($filters['sort'] === 'views')>বেশি পঠিত</option>
+            <option value="seo_low" @selected($filters['sort'] === 'seo_low')>কম SEO স্কোর</option>
+            <option value="seo_high" @selected($filters['sort'] === 'seo_high')>সেরা SEO স্কোর</option>
         </select>
         <button type="submit" class="h-9 px-4 rounded bg-nav-charcoal text-white font-semibold cursor-pointer">ফিল্টার</button>
         <a href="{{ route('admin.articles.index') }}" class="h-9 px-3 rounded border border-line inline-flex items-center hover:border-crimson">রিসেট</a>
@@ -91,6 +93,7 @@
                     <th class="px-3 py-3">ছবি</th>
                     <th class="px-3 py-3">শিরোনাম</th>
                     <th class="px-3 py-3">বিভাগ</th>
+                    <th class="px-3 py-3">SEO</th>
                     <th class="px-3 py-3">পাঠক</th>
                     <th class="px-3 py-3">ফ্ল্যাগ ও টগল</th>
                     <th class="px-3 py-3">স্ট্যাটাস</th>
@@ -116,6 +119,19 @@
                             <span class="text-[11px] text-ink-secondary">#{{ $article->id }} · {{ $article->author?->name_bn ?: $article->reporter_name }}</span>
                         </td>
                         <td class="px-3 py-2.5 text-xs whitespace-nowrap">{{ $article->category?->name_bn }}</td>
+                        <td class="px-3 py-2.5 text-xs whitespace-nowrap">
+                            @php
+                                $seoScore = (int) ($article->seo_score ?? 0);
+                                $seoBadge = $seoScore >= 80
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                    : ($seoScore >= 55
+                                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                                        : 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300');
+                            @endphp
+                            <span class="px-2 py-0.5 rounded-full font-bold {{ $seoBadge }}" title="SEO স্কোর {{ $seoScore }}/100">
+                                {{ \App\Support\BanglaHelper::toBnDigits($seoScore) }}
+                            </span>
+                        </td>
                         <td class="px-3 py-2.5 text-xs whitespace-nowrap">{{ \App\Support\BanglaHelper::toBnDigits($article->view_count) }}</td>
                         <td class="px-3 py-2.5 text-[11px] whitespace-nowrap space-x-1">
                             @if ($article->is_lead)
@@ -190,7 +206,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="px-4 py-8 text-center text-ink-secondary">কোনো সংবাদ পাওয়া যায়নি।</td></tr>
+                    <tr><td colspan="9" class="px-4 py-8 text-center text-ink-secondary">কোনো সংবাদ পাওয়া যায়নি।</td></tr>
                 @endforelse
             </tbody>
         </table>

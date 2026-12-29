@@ -4,13 +4,15 @@ namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
 use App\Services\ArticleService;
+use App\Services\SeoSchemaService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
 class SearchController extends Controller
 {
     public function __construct(
-        private readonly ArticleService $articleService
+        private readonly ArticleService $articleService,
+        private readonly SeoSchemaService $seoSchemaService
     ) {}
 
     public function index(Request $request): View
@@ -24,14 +26,16 @@ class SearchController extends Controller
                 ->withQueryString();
         }
 
-        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
+        $siteName = $this->seoSchemaService->siteName();
+        $pageTitle = $query !== '' ? "অনুসন্ধান: {$query}" : 'অনুসন্ধান';
 
         return view('pages.search', [
-            'seo' => [
-                'title' => $query !== '' ? "অনুসন্ধান: {$query} | {$siteName}" : "অনুসন্ধান | {$siteName}",
-                'description' => "{$siteName} আর্কাইভ থেকে সংবাদ অনুসন্ধান করুন।",
-                'canonical' => url('/search'),
-            ],
+            'seo' => $this->seoSchemaService->forSimplePage(
+                $pageTitle,
+                "{$siteName} আর্কাইভ থেকে সংবাদ অনুসন্ধান করুন।",
+                '/search',
+                'noindex, follow'
+            ),
             'query' => $query,
             'articles' => $articles,
         ]);

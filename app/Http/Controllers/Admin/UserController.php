@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\ActivityLogger;
+use App\Support\HtmlSanitizer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,6 +16,9 @@ use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
+    public function __construct(
+        private readonly HtmlSanitizer $sanitizer
+    ) {}
     public function index(Request $request): View
     {
         $role = trim((string) $request->query('role', ''));
@@ -51,10 +55,12 @@ class UserController extends Controller
             'password' => ['required', 'string', 'min:8'],
             'role' => ['required', Rule::in(['super_admin', 'editor', 'sub_editor', 'reporter'])],
             'designation_bn' => ['nullable', 'string', 'max:120'],
-            'bio' => ['nullable', 'string', 'max:1000'],
+            'bio' => ['nullable', 'string', 'max:5000'],
             'avatar' => ['nullable', 'file', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
             'is_active' => ['nullable', 'boolean'],
         ]);
+
+        $data['bio'] = ! empty($data['bio']) ? $this->sanitizer->clean($data['bio']) : null;
 
         if ($request->hasFile('avatar')) {
             $file = $request->file('avatar');
@@ -92,10 +98,12 @@ class UserController extends Controller
             'password' => ['nullable', 'string', 'min:8'],
             'role' => ['required', Rule::in(['super_admin', 'editor', 'sub_editor', 'reporter'])],
             'designation_bn' => ['nullable', 'string', 'max:120'],
-            'bio' => ['nullable', 'string', 'max:1000'],
+            'bio' => ['nullable', 'string', 'max:5000'],
             'avatar' => ['nullable', 'file', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
             'is_active' => ['nullable', 'boolean'],
         ]);
+
+        $data['bio'] = ! empty($data['bio']) ? $this->sanitizer->clean($data['bio']) : null;
 
         if ($user->id === $request->user()->id && $data['role'] !== 'super_admin') {
             return back()->with('error', 'আপনি নিজের super_admin রোল পরিবর্তন করতে পারবেন না।');

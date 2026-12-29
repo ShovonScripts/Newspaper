@@ -28,7 +28,9 @@
                         </form>
                     </div>
                 </div>
-                <p class="text-xs text-ink-secondary">{{ $todayBn }}, ঢাকা</p>
+                <p class="text-xs text-ink-secondary">
+                    {{ $todayBn }}@if (!empty($todayBongabdoBn)) · {{ $todayBongabdoBn }}@endif · ঢাকা
+                </p>
             </div>
 
             {{-- Center: Brand Masthead Logo --}}
@@ -100,10 +102,10 @@
             @include('components.brand-logo', ['size' => 'sm', 'settings' => $siteSettings ?? []])
         </a>
 
-        <div class="flex items-center gap-1">
+        <div class="flex items-center gap-1.5">
             <div data-island="ThemeToggle" data-props="{}"></div>
-            <a href="/search" class="w-8 h-8 rounded-full flex items-center justify-center text-ink hover:text-crimson" aria-label="অনুসন্ধান">
-                <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <a href="/search" class="w-9 h-9 rounded-full border border-line flex items-center justify-center text-ink hover:text-crimson hover:border-crimson transition-colors" aria-label="অনুসন্ধান">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="11" cy="11" r="8"/>
                     <path stroke-linecap="round" d="m21 21-4.3-4.3"/>
                 </svg>

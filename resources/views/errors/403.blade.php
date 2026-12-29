@@ -1,26 +1,28 @@
-<!DOCTYPE html>
-<html lang="bn">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>৪০৩ — অনুমতি নেই | বাংলা মেইল</title>
-    @vite(['resources/css/app.css'])
-</head>
-<body class="min-h-screen bg-surface text-ink flex items-center justify-center p-6">
-    <div class="max-w-md w-full text-center space-y-4">
-        <p class="text-6xl font-bold text-crimson">৪০৩</p>
-        <h1 class="text-2xl font-bold">এই পৃষ্ঠা দেখার অনুমতি নেই</h1>
-        <p class="text-sm text-ink-secondary">
-            আপনার অ্যাকাউন্টে এই কাজটি করার প্রয়োজনীয় অনুমোদন নেই।
-        </p>
-        <div class="pt-2 flex items-center justify-center gap-3">
-            <a href="/" class="px-5 py-2.5 rounded-md bg-crimson text-white text-sm font-bold hover:bg-crimson-hover transition-colors">
-                প্রচ্ছদে ফিরে যান
-            </a>
-            <a href="/admin" class="px-5 py-2.5 rounded-md border border-line bg-muted text-sm font-semibold text-ink hover:border-crimson hover:text-crimson transition-colors">
-                ড্যাশবোর্ড
-            </a>
-        </div>
-    </div>
-</body>
-</html>
+@extends('errors.layout')
+
+@section('code_en', '403')
+@section('code_bn', '৪০৩')
+@section('title', 'এই পৃষ্ঠা দেখার অনুমতি নেই')
+
+@section('icon')
+    <svg class="w-12 h-12" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        <path stroke-linecap="round" d="m9.5 9.5 5 5m0-5-5 5"/>
+    </svg>
+@endsection
+
+@section('message')
+    দুঃখিত, আপনার অ্যাকাউন্টে এই পৃষ্ঠা বা কাজটি করার প্রয়োজনীয় অনুমোদন (Permission) নেই।
+@endsection
+
+@section('actions')
+    <a href="/" class="btn-tactile px-5 py-2.5 rounded-lg bg-crimson text-white text-sm font-bold hover:bg-crimson-hover">
+        প্রচ্ছদে ফিরে যান
+    </a>
+    <button type="button" onclick="history.back()" class="btn-tactile px-5 py-2.5 rounded-lg border border-line bg-muted text-sm font-semibold text-ink hover:border-crimson hover:text-crimson cursor-pointer">
+        আগের পেজে ফিরুন
+    </button>
+    <a href="/admin" class="btn-tactile px-4 py-2.5 rounded-lg border border-line bg-card text-sm font-semibold text-ink hover:border-crimson hover:text-crimson">
+        ড্যাশবোর্ড
+    </a>
+@endsection

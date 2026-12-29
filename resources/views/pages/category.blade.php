@@ -4,6 +4,16 @@
     <div class="py-6">
         @include('components.ad-slot', ['slotKey' => 'category_top_banner', 'categoryId' => $category->id])
 
+        @if ($activeSubcategory)
+            <nav class="text-xs text-ink-secondary flex flex-wrap items-center gap-1.5 mb-3" aria-label="ব্রেডক্রাম্ব">
+                <a href="/" class="hover:text-crimson">হোম</a>
+                <span>/</span>
+                <a href="/{{ $category->slug }}" class="hover:text-crimson">{{ $category->name_bn }}</a>
+                <span>/</span>
+                <span class="text-ink font-medium">{{ $activeSubcategory->name_bn }}</span>
+            </nav>
+        @endif
+
         <div class="section-heading flex flex-wrap items-end justify-between gap-3 mb-5">
             <div>
                 <h1 class="text-2xl sm:text-3xl font-bold text-ink">
@@ -45,13 +55,29 @@
 
             @if ($featured)
                 @php
-                    $featImg = $featured->featuredImage?->path
-                        ? "/img/resize/lead_lg/{$featured->featuredImage->path}"
+                    $featPath = $featured->featuredImage?->path;
+                    $featImg = $featPath
+                        ? "/img/resize/lead_lg/{$featPath}"
                         : '/images/placeholder-16x9.jpg';
+                    $featSrcset = $featPath
+                        ? "/img/resize/lead_lg/{$featPath} 640w, /img/resize/hero_xl/{$featPath} 960w"
+                        : null;
                 @endphp
                 <article class="grid grid-cols-1 md:grid-cols-12 gap-5 pb-6 mb-6 border-b border-line group">
                     <a href="{{ $featured->url }}" class="md:col-span-6 block aspect-video overflow-hidden rounded-md bg-muted">
-                        <img src="{{ $featImg }}" alt="{{ $featured->title }}" width="640" height="360" fetchpriority="high" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300">
+                        <img
+                            src="{{ $featImg }}"
+                            @if ($featSrcset)
+                                srcset="{{ $featSrcset }}"
+                                sizes="(max-width: 768px) 100vw, 620px"
+                            @endif
+                            alt="{{ $featured->featuredImage?->alt_text ?: $featured->title }}"
+                            width="960"
+                            height="540"
+                            fetchpriority="high"
+                            loading="eager"
+                            class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                        >
                     </a>
                     <div class="md:col-span-6 flex flex-col justify-center">
                         @if (!empty($featured->kicker))

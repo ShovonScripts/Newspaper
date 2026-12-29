@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Poll;
 use App\Support\ActivityLogger;
+use App\Support\HtmlSanitizer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,6 +14,9 @@ use Illuminate\Validation\Rule;
 
 class PollController extends Controller
 {
+    public function __construct(
+        private readonly HtmlSanitizer $sanitizer
+    ) {}
     public function index(Request $request): View
     {
         $q = trim((string) $request->query('q', ''));
@@ -193,6 +197,9 @@ class PollController extends Controller
             'options.*.label_bn.required' => 'প্রতিটি অপশনের নাম আবশ্যক।',
         ]);
 
+        $raw['description'] = ! empty($raw['description'])
+            ? mb_substr($this->sanitizer->clean($raw['description']), 0, 500)
+            : null;
         $raw['is_active'] = $request->boolean('is_active');
         $raw['is_featured'] = $request->boolean('is_featured');
         $raw['ends_at'] = ! empty($raw['ends_at'])

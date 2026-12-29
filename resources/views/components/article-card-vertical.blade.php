@@ -6,7 +6,7 @@
     $showTime = $showTime ?? true;
     $publishedAt = $article->published_at ?? $article->created_at;
 @endphp
-<article class="group flex flex-col">
+<article class="group card-smooth flex flex-col">
     <a href="{{ $article->url }}" class="block overflow-hidden rounded bg-muted aspect-video">
         <img
             src="{{ $imgSrc }}"

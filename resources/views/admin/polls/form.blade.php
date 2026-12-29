@@ -20,9 +20,24 @@
                     <label class="block text-xs font-bold mb-1">জরিপের প্রশ্ন *</label>
                     <textarea name="question" rows="2" required class="w-full rounded border border-line bg-surface px-3 py-2 text-sm" placeholder="যেমন: আপনি কি মনে করেন নতুন শিক্ষাক্রম শিক্ষার্থীদের জন্য উপকারী?">{{ old('question', $poll->question) }}</textarea>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold mb-1">সংক্ষিপ্ত বর্ণনা (ঐচ্ছিক)</label>
-                    <input type="text" name="description" value="{{ old('description', $poll->description) }}" class="w-full h-9 rounded border border-line bg-surface px-3 text-sm" placeholder="জরিপ সম্পর্কে অতিরিক্ত তথ্য...">
+                @php
+                    $pollDescProps = [
+                        'name' => 'description',
+                        'label' => 'সংক্ষিপ্ত বর্ণনা (ঐচ্ছিক)',
+                        'initialValue' => (string) old('description', $poll->description ?? ''),
+                        'compact' => true,
+                        'minHeight' => 130,
+                        'canUseTrustedScripts' => false,
+                        'allowRelated' => false,
+                        'allowMedia' => false,
+                        'placeholder' => 'জরিপ সম্পর্কে অতিরিক্ত তথ্য বা প্রেক্ষাপট লিখুন...',
+                    ];
+                @endphp
+                <div
+                    data-admin-island="RichTextEditor"
+                    data-props='@json($pollDescProps, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS)'
+                >
+                    <input type="text" name="description" value="{{ old('description', $poll->description) }}" class="w-full h-9 rounded border border-line bg-surface px-3 text-sm">
                 </div>
             </div>
 

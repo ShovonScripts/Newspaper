@@ -11,7 +11,7 @@
             @foreach ($trendingTags as $tag)
                 <a
                     href="/topic/{{ $tag->slug }}"
-                    class="px-3 py-1 rounded-full text-xs font-medium bg-muted text-ink hover:bg-crimson hover:text-white border border-line transition-colors whitespace-nowrap"
+                    class="btn-tactile px-3 py-1 rounded-full text-xs font-medium bg-muted text-ink hover:bg-crimson hover:text-white border border-line whitespace-nowrap"
                 >
                     {{ $tag->name_bn }}
                 </a>

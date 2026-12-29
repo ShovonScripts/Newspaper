@@ -1,8 +1,9 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue';
+import CustomRichEditor from './CustomRichEditor.vue';
 import MediaLibraryModal from './MediaLibraryModal.vue';
+import SeoScoreWidget from './SeoScoreWidget.vue';
 import TagSelector from './TagSelector.vue';
-import { toBnDigits } from '../composables/useBanglaDigits';
 
 const props = defineProps({
     article: { type: Object, required: true },
@@ -13,7 +14,9 @@ const props = defineProps({
     authors: { type: Array, default: () => [] },
     canPublish: { type: Boolean, default: false },
     canCreateTags: { type: Boolean, default: false },
+    canUseTrustedScripts: { type: Boolean, default: false },
     siteName: { type: String, default: 'বাংলা মেইল' },
+    siteHost: { type: String, default: 'banglamail.local' },
 });
 
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -40,32 +43,24 @@ const specialGroup = ref(props.article.special_group || '');
 const publishedAt = ref(props.article.published_at || '');
 const metaTitle = ref(props.article.meta_title || '');
 const metaDescription = ref(props.article.meta_description || '');
+const focusKeyword = ref(props.article.focus_keyword || '');
+const metaKeywords = ref(props.article.meta_keywords || '');
+const canonicalUrl = ref(props.article.canonical_url || '');
+const metaRobots = ref(props.article.meta_robots || '');
+const ogTitle = ref(props.article.og_title || '');
+const ogDescription = ref(props.article.og_description || '');
 const selectedTags = ref(props.article.tags || []);
 
 const showMediaModal = ref(false);
-const mediaModalMode = ref('featured');
-const showPreview = ref(false);
-const showRelatedPicker = ref(false);
-const relatedQuery = ref('');
-const relatedResults = ref([]);
-const textareaRef = ref(null);
 const draftKey = `bm_article_draft_${props.article.id || 'new'}`;
 const hasAutosavedDraft = ref(false);
+const bodyError = ref('');
 let autosaveTimer = null;
 
-const bodyStats = computed(() => {
-    const plain = (bodyHtml.value || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    const words = plain ? plain.split(' ').length : 0;
-    const chars = plain.length;
-    const minutes = Math.max(1, Math.ceil(words / 180));
-    return {
-        words: toBnDigits(words),
-        chars: toBnDigits(chars),
-        minutes: toBnDigits(minutes),
-    };
-});
-
-watch([title, kicker, excerpt, bodyHtml], () => {
+watch([title, kicker, excerpt, bodyHtml, focusKeyword, metaTitle, metaDescription], () => {
+    if (bodyHtml.value && bodyHtml.value.trim() !== '') {
+        bodyError.value = '';
+    }
     clearTimeout(autosaveTimer);
     autosaveTimer = setTimeout(() => {
         try {
@@ -74,6 +69,9 @@ watch([title, kicker, excerpt, bodyHtml], () => {
                 kicker: kicker.value,
                 excerpt: excerpt.value,
                 body_html: bodyHtml.value,
+                focus_keyword: focusKeyword.value,
+                meta_title: metaTitle.value,
+                meta_description: metaDescription.value,
                 saved_at: Date.now(),
             }));
         } catch {
@@ -102,6 +100,9 @@ function restoreAutosave() {
         if (parsed.kicker !== undefined) kicker.value = parsed.kicker;
         if (parsed.excerpt !== undefined) excerpt.value = parsed.excerpt;
         if (parsed.body_html !== undefined) bodyHtml.value = parsed.body_html;
+        if (parsed.focus_keyword !== undefined) focusKeyword.value = parsed.focus_keyword;
+        if (parsed.meta_title !== undefined) metaTitle.value = parsed.meta_title;
+        if (parsed.meta_description !== undefined) metaDescription.value = parsed.meta_description;
     } catch {
         // Ignore parse failure.
     }
@@ -117,7 +118,12 @@ function discardAutosave() {
     hasAutosavedDraft.value = false;
 }
 
-function clearAutosaveOnSubmit() {
+function handleSubmit(e) {
+    if (!bodyHtml.value || !bodyHtml.value.trim()) {
+        e.preventDefault();
+        bodyError.value = 'অনুগ্রহ করে সংবাদের বিস্তারিত কনটেন্ট লিখুন।';
+        return;
+    }
     try {
         localStorage.removeItem(draftKey);
     } catch {
@@ -130,96 +136,40 @@ const availableSubcategories = computed(() => {
     return parent?.children || [];
 });
 
+const selectedCategorySlug = computed(() => {
+    const parent = props.categories.find((c) => Number(c.id) === Number(categoryId.value));
+    return parent?.slug || 'news';
+});
+
 function onCategoryChange() {
     subcategoryId.value = '';
 }
 
-function openMediaModal(mode = 'featured') {
-    mediaModalMode.value = mode;
-    showMediaModal.value = true;
-}
-
-function onSelectMedia(media) {
-    if (mediaModalMode.value === 'body') {
-        const src = `/img/resize/lead_lg/${media.path}`;
-        const alt = (media.alt_text || media.caption || title.value || 'ছবি').replace(/"/g, '&quot;');
-        const cap = media.caption ? `<figcaption>${media.caption}</figcaption>` : '';
-        insertAtCursor(`\n<figure>\n  <img src="${src}" alt="${alt}" width="640" height="360">\n  ${cap}\n</figure>\n`);
-        return;
-    }
+function onSelectFeaturedMedia(media) {
     featuredImageId.value = media.id;
     featuredImageUrl.value = media.thumb_url;
     if (!imageCaption.value && media.caption) {
         imageCaption.value = media.caption;
     }
+    showMediaModal.value = false;
 }
 
 function clearImage() {
     featuredImageId.value = '';
     featuredImageUrl.value = '';
 }
-
-function insertAtCursor(before, after = '') {
-    const el = textareaRef.value;
-    if (!el) {
-        bodyHtml.value += `${before}${after}`;
-        return;
-    }
-    const start = el.selectionStart ?? bodyHtml.value.length;
-    const end = el.selectionEnd ?? bodyHtml.value.length;
-    const selected = bodyHtml.value.slice(start, end);
-    bodyHtml.value = bodyHtml.value.slice(0, start) + before + selected + after + bodyHtml.value.slice(end);
-    requestAnimationFrame(() => {
-        el.focus();
-        el.selectionStart = start + before.length;
-        el.selectionEnd = start + before.length + selected.length;
-    });
-}
-
-function insertLink() {
-    const url = window.prompt('লিংক URL লিখুন:', 'https://');
-    if (url) {
-        insertAtCursor(`<a href="${url}" target="_blank" rel="noopener">`, '</a>');
-    }
-}
-
-function insertYoutube() {
-    const input = window.prompt('YouTube ভিডিও লিংক বা ID লিখুন:');
-    if (!input) return;
-    const match = input.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
-    const id = match ? match[1] : input.trim();
-    if (id) {
-        insertAtCursor(`\n<iframe src="https://www.youtube.com/embed/${id}" width="560" height="315" allowfullscreen></iframe>\n`);
-    }
-}
-
-async function searchInlineArticles() {
-    const res = await fetch(`/admin/articles/search-inline?q=${encodeURIComponent(relatedQuery.value.trim())}`, {
-        headers: { Accept: 'application/json' },
-    });
-    if (res.ok) {
-        const data = await res.json();
-        relatedResults.value = data.items || [];
-    }
-}
-
-function insertRelatedLink(item) {
-    insertAtCursor(`\n<p><strong>আরও পড়ুন:</strong> <a href="${item.url}">${item.title}</a></p>\n`);
-    showRelatedPicker.value = false;
-    relatedQuery.value = '';
-    relatedResults.value = [];
-}
 </script>
 
 <template>
-    <form :action="action" method="POST" @submit="clearAutosaveOnSubmit" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div v-if="hasAutosavedDraft" class="lg:col-span-12 px-4 py-2.5 rounded-md bg-amber-50 border border-amber-300 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
+    <form :action="action" method="POST" @submit="handleSubmit" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div v-if="hasAutosavedDraft" class="lg:col-span-12 px-4 py-2.5 rounded-md bg-amber-50 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
             <span>আপনার ব্রাউজারে একটি অসংরক্ষিত অটো-সেভ খসড়া পাওয়া গেছে।</span>
             <div class="flex items-center gap-2">
                 <button type="button" @click="restoreAutosave" class="px-2.5 py-1 rounded bg-amber-600 text-white font-semibold cursor-pointer">পুনরুদ্ধার করুন</button>
                 <button type="button" @click="discardAutosave" class="px-2.5 py-1 rounded border border-amber-400 cursor-pointer">বাতিল</button>
             </div>
         </div>
+
         <input type="hidden" name="_token" :value="csrfToken" />
         <input v-if="method !== 'POST'" type="hidden" name="_method" :value="method" />
         <input type="hidden" name="featured_image_id" :value="featuredImageId" />
@@ -242,92 +192,45 @@ function insertRelatedLink(item) {
                     <textarea v-model="excerpt" name="excerpt" rows="2" maxlength="1000" class="w-full rounded border border-line bg-surface p-3 text-sm" placeholder="কার্ড ও সোশ্যাল শেয়ারের জন্য সংক্ষিপ্ত সারসংক্ষেপ..."></textarea>
                 </div>
 
-                <!-- Rich-Text Toolbar & Body -->
+                <!-- 100% Custom Newspaper Rich Text Editor -->
                 <div>
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <div class="flex flex-wrap items-center gap-3">
-                            <label class="text-xs font-bold text-ink">বিস্তারিত সংবাদ (HTML) *</label>
-                            <span class="text-[11px] text-ink-secondary">
-                                {{ bodyStats.words }} শব্দ · {{ bodyStats.chars }} অক্ষর · পড়তে সময় ~{{ bodyStats.minutes }} মিনিট
-                            </span>
-                        </div>
-                        <button type="button" @click="showPreview = !showPreview" class="text-xs font-semibold px-2.5 py-1 rounded border border-line hover:border-crimson text-crimson cursor-pointer">
-                            {{ showPreview ? 'এডিটর দেখুন' : 'প্রিভিউ দেখুন' }}
-                        </button>
-                    </div>
-
-                    <div v-if="!showPreview" class="border border-line rounded-md overflow-hidden">
-                        <div class="flex flex-wrap gap-1 p-2 bg-muted border-b border-line text-xs">
-                            <button type="button" @click="insertAtCursor('<p>', '</p>')" class="px-2 py-1 rounded bg-card border border-line hover:border-crimson cursor-pointer">P</button>
-                            <button type="button" @click="insertAtCursor('<strong>', '</strong>')" class="px-2 py-1 rounded bg-card border border-line font-bold hover:border-crimson cursor-pointer">B</button>
-                            <button type="button" @click="insertAtCursor('<em>', '</em>')" class="px-2 py-1 rounded bg-card border border-line italic hover:border-crimson cursor-pointer">I</button>
-                            <button type="button" @click="insertAtCursor('<h2>', '</h2>')" class="px-2 py-1 rounded bg-card border border-line font-bold hover:border-crimson cursor-pointer">H2</button>
-                            <button type="button" @click="insertAtCursor('<h3>', '</h3>')" class="px-2 py-1 rounded bg-card border border-line font-bold hover:border-crimson cursor-pointer">H3</button>
-                            <button type="button" @click="insertAtCursor('<blockquote>', '</blockquote>')" class="px-2 py-1 rounded bg-card border border-line hover:border-crimson cursor-pointer">উদ্ধৃতি</button>
-                            <button type="button" @click="insertAtCursor('<ul>\n  <li>', '</li>\n</ul>')" class="px-2 py-1 rounded bg-card border border-line hover:border-crimson cursor-pointer">তালিকা</button>
-                            <button type="button" @click="insertLink" class="px-2 py-1 rounded bg-card border border-line hover:border-crimson cursor-pointer">লিংক</button>
-                            <button type="button" @click="openMediaModal('body')" class="px-2 py-1 rounded bg-card border border-line hover:border-crimson cursor-pointer">+ ছবি</button>
-                            <button type="button" @click="insertYoutube" class="px-2 py-1 rounded bg-card border border-line hover:border-crimson cursor-pointer">YouTube</button>
-                            <button type="button" @click="showRelatedPicker = !showRelatedPicker; showRelatedPicker && searchInlineArticles()" class="px-2 py-1 rounded bg-crimson text-white cursor-pointer">+ আরও পড়ুন</button>
-                        </div>
-
-                        <!-- Inline related news picker -->
-                        <div v-if="showRelatedPicker" class="p-3 bg-special-cream border-b border-line space-y-2">
-                            <div class="flex gap-2">
-                                <input v-model="relatedQuery" @keyup.enter.prevent="searchInlineArticles" type="search" placeholder="সংবাদের শিরোনাম খুঁজুন..." class="flex-1 h-8 rounded border border-line bg-card px-2.5 text-xs" />
-                                <button type="button" @click="searchInlineArticles" class="px-3 h-8 rounded bg-nav-charcoal text-white text-xs cursor-pointer">খুঁজুন</button>
-                            </div>
-                            <ul v-if="relatedResults.length" class="max-h-40 overflow-y-auto divide-y divide-line bg-card rounded border border-line">
-                                <li v-for="item in relatedResults" :key="item.id">
-                                    <button type="button" @click="insertRelatedLink(item)" class="block w-full text-left px-3 py-1.5 text-xs hover:bg-muted cursor-pointer">
-                                        {{ item.title }}
-                                    </button>
-                                </li>
-                            </ul>
-                        </div>
-
-                        <textarea
-                            ref="textareaRef"
-                            v-model="bodyHtml"
-                            name="body_html"
-                            required
-                            rows="14"
-                            class="w-full p-3 bg-surface text-sm font-sans leading-relaxed focus:outline-none"
-                            placeholder="<p>এখানে সংবাদের বিস্তারিত লিখুন...</p>"
-                        ></textarea>
-                    </div>
-                    <div v-else class="border border-line rounded-md p-4 bg-surface article-body min-h-[300px]" v-html="bodyHtml"></div>
-                    <!-- Keep hidden field active when preview mode is toggled -->
-                    <input v-if="showPreview" type="hidden" name="body_html" :value="bodyHtml" />
+                    <CustomRichEditor
+                        v-model="bodyHtml"
+                        name="body_html"
+                        label="বিস্তারিত সংবাদ *"
+                        :required="true"
+                        :min-height="420"
+                        :can-use-trusted-scripts="canUseTrustedScripts"
+                        :allow-related="true"
+                        :allow-media="true"
+                        placeholder="এখানে সংবাদের বিস্তারিত লিখুন... (ভিজ্যুয়াল, HTML/CSS/JS কোড বা স্প্লিট প্রিভিউ ব্যবহার করুন)"
+                    />
+                    <p v-if="bodyError" class="mt-1.5 text-xs font-semibold text-crimson">{{ bodyError }}</p>
                 </div>
             </div>
 
-            <!-- SEO & OG Preview -->
-            <div class="rounded-lg border border-line bg-card p-5 space-y-4">
-                <h2 class="text-sm font-bold text-ink border-b border-line pb-2">SEO ও সোশ্যাল শেয়ার প্রিভিউ</h2>
-                <div class="grid grid-cols-1 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold mb-1">Meta Title (ঐচ্ছিক)</label>
-                        <input v-model="metaTitle" type="text" name="meta_title" maxlength="180" class="w-full h-9 rounded border border-line bg-surface px-3 text-sm" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1">Meta Description (ঐচ্ছিক)</label>
-                        <textarea v-model="metaDescription" name="meta_description" rows="2" maxlength="300" class="w-full rounded border border-line bg-surface p-2.5 text-sm"></textarea>
-                    </div>
-                </div>
-
-                <!-- Live OG Preview Card -->
-                <div class="rounded-md border border-line overflow-hidden max-w-md bg-muted">
-                    <div class="aspect-[1200/625] bg-nav-charcoal/10 overflow-hidden">
-                        <img :src="featuredImageUrl || '/images/placeholder-16x9.jpg'" alt="OG Preview" class="w-full h-full object-cover" />
-                    </div>
-                    <div class="p-3 bg-card border-t border-line">
-                        <p class="text-[10px] uppercase text-ink-secondary">{{ siteName }}</p>
-                        <p class="text-sm font-bold text-ink line-clamp-2">{{ metaTitle || title || 'সংবাদের শিরোনাম এখানে দেখা যাবে' }}</p>
-                        <p class="text-xs text-ink-secondary line-clamp-1 mt-0.5">{{ metaDescription || excerpt || 'সংক্ষিপ্ত বিবরণ...' }}</p>
-                    </div>
-                </div>
-            </div>
+            <!-- Live Bangla SEO Analyzer, SERP & Social Card Preview -->
+            <SeoScoreWidget
+                :title="title"
+                :excerpt="excerpt"
+                :body-html="bodyHtml"
+                :featured-image-id="featuredImageId"
+                :featured-image-url="featuredImageUrl"
+                :image-caption="imageCaption"
+                :selected-tags="selectedTags"
+                :site-name="siteName"
+                :site-host="siteHost"
+                :category-slug="selectedCategorySlug"
+                :article-id="article.id || null"
+                v-model:focus-keyword="focusKeyword"
+                v-model:meta-title="metaTitle"
+                v-model:meta-description="metaDescription"
+                v-model:meta-keywords="metaKeywords"
+                v-model:canonical-url="canonicalUrl"
+                v-model:meta-robots="metaRobots"
+                v-model:og-title="ogTitle"
+                v-model:og-description="ogDescription"
+            />
         </div>
 
         <!-- Sidebar Column -->
@@ -339,10 +242,10 @@ function insertRelatedLink(item) {
                 <div>
                     <label class="block text-xs font-semibold mb-1">স্ট্যাটাস</label>
                     <select v-model="status" name="status" :disabled="!canPublish" class="w-full h-9 rounded border border-line bg-surface px-2.5 text-sm disabled:opacity-60">
-                        <option value="draft">খসড়া (Draft)</option>
-                        <option value="scheduled">শিডিউলড (Scheduled)</option>
-                        <option value="published">প্রকাশিত (Published)</option>
-                        <option value="archived">আর্কাইভড (Archived)</option>
+                        <option value="draft">খসড়া</option>
+                        <option value="scheduled">শিডিউলড</option>
+                        <option value="published">প্রকাশিত</option>
+                        <option value="archived">আর্কাইভড</option>
                     </select>
                     <p v-if="!canPublish" class="text-[11px] text-ink-secondary mt-1">শুধুমাত্র সম্পাদক/সুপার অ্যাডমিন সংবাদ প্রকাশ করতে পারবেন।</p>
                 </div>
@@ -374,7 +277,7 @@ function insertRelatedLink(item) {
                     </div>
                 </div>
 
-                <button type="submit" class="w-full h-10 rounded-md bg-crimson text-white text-sm font-bold hover:bg-crimson-hover transition-colors cursor-pointer">
+                <button type="submit" class="btn-tactile w-full h-10 rounded-md bg-crimson text-white text-sm font-bold hover:bg-crimson-hover transition-colors cursor-pointer">
                     {{ method === 'POST' ? 'সংবাদ সংরক্ষণ করুন' : 'আপডেট সংরক্ষণ করুন' }}
                 </button>
             </div>
@@ -411,7 +314,7 @@ function insertRelatedLink(item) {
                     <img :src="featuredImageUrl" alt="Featured" class="w-full h-full object-cover" />
                     <button type="button" @click="clearImage" class="absolute top-1.5 right-1.5 px-2 py-0.5 rounded bg-black/70 text-white text-[11px] cursor-pointer">সরান</button>
                 </div>
-                <button type="button" @click="openMediaModal('featured')" class="w-full h-9 rounded border border-line bg-muted text-xs font-semibold hover:border-crimson hover:text-crimson transition-colors cursor-pointer">
+                <button type="button" @click="showMediaModal = true" class="btn-tactile w-full h-9 rounded border border-line bg-muted text-xs font-semibold hover:border-crimson hover:text-crimson transition-colors cursor-pointer">
                     {{ featuredImageUrl ? 'ছবি পরিবর্তন করুন' : 'মিডিয়া লাইব্রেরি থেকে ছবি নির্বাচন' }}
                 </button>
                 <input v-model="imageCaption" type="text" name="image_caption" maxlength="350" placeholder="ছবির ক্যাপশন..." class="w-full h-9 rounded border border-line bg-surface px-3 text-xs" />
@@ -428,7 +331,7 @@ function insertRelatedLink(item) {
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold mb-1">বাইলাইন (Reporter Name)</label>
+                    <label class="block text-xs font-semibold mb-1">বাইলাইন (প্রতিবেদকের নাম)</label>
                     <input v-model="reporterName" type="text" name="reporter_name" maxlength="120" class="w-full h-9 rounded border border-line bg-surface px-3 text-sm" placeholder="জ্যেষ্ঠ প্রতিবেদক" />
                 </div>
                 <div>
@@ -442,6 +345,6 @@ function insertRelatedLink(item) {
             </div>
         </div>
 
-        <MediaLibraryModal v-if="showMediaModal" @select="onSelectMedia" @close="showMediaModal = false" />
+        <MediaLibraryModal v-if="showMediaModal" @select="onSelectFeaturedMedia" @close="showMediaModal = false" />
     </form>
 </template>

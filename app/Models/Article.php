@@ -37,6 +37,13 @@ class Article extends Model
         'published_at',
         'meta_title',
         'meta_description',
+        'focus_keyword',
+        'meta_keywords',
+        'canonical_url',
+        'meta_robots',
+        'og_title',
+        'og_description',
+        'seo_score',
     ];
 
     protected function casts(): array
@@ -47,6 +54,7 @@ class Article extends Model
             'is_breaking' => 'boolean',
             'is_special' => 'boolean',
             'view_count' => 'integer',
+            'seo_score' => 'integer',
             'published_at' => 'datetime',
         ];
     }

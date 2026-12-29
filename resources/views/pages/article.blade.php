@@ -2,7 +2,7 @@
 
 @section('content')
     @if (!empty($isPreview))
-        <div class="mt-4 px-4 py-2.5 rounded-md bg-amber-100 border border-amber-400 text-amber-900 text-sm font-semibold flex flex-wrap items-center justify-between gap-2">
+        <div class="mt-4 px-4 py-2.5 rounded-md bg-amber-100 dark:bg-amber-900/30 border border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-sm font-semibold flex flex-wrap items-center justify-between gap-2">
             <span>প্রিভিউ মোড — এই সংবাদটি এখনো সাধারণ পাঠকদের জন্য প্রকাশিত হয়নি।</span>
             <a href="{{ route('admin.articles.edit', $article) }}" class="underline font-bold">সম্পাদনায় ফিরে যান</a>
         </div>
@@ -11,11 +11,22 @@
     @include('components.ad-slot', ['slotKey' => 'header_leaderboard', 'categoryId' => $article->category_id])
 
     @php
-        $imgSrc = $article->featuredImage?->path
-            ? "/img/resize/lead_lg/{$article->featuredImage->path}"
+        $imgPath = $article->featuredImage?->path;
+        $imgSrc = $imgPath
+            ? "/img/resize/lead_lg/{$imgPath}"
             : '/images/placeholder-16x9.jpg';
+        $imgSrcset = $imgPath
+            ? "/img/resize/lead_lg/{$imgPath} 640w, /img/resize/hero_xl/{$imgPath} 960w"
+            : null;
         $caption = $article->image_caption ?: $article->featuredImage?->caption;
         $publishedAt = $article->published_at ?? $article->created_at;
+        $showUpdated = $publishedAt
+            && $article->updated_at
+            && $article->updated_at->gt($publishedAt->copy()->addMinutes(10));
+
+        $plainWords = preg_split('/\s+/u', trim(strip_tags((string) $article->body_html))) ?: [];
+        $wordCount = count(array_filter($plainWords, fn ($w) => $w !== ''));
+        $readingMinutes = max(1, (int) ceil($wordCount / 180));
 
         // Split sanitized HTML after the 2nd paragraph to place inline ad slot cleanly.
         $bodyParts = preg_split('/(<\/p>)/i', $article->body_html, -1, PREG_SPLIT_DELIM_CAPTURE);
@@ -38,25 +49,43 @@
                 $afterAd = implode('', array_slice($bodyParts, $splitIndex + 1));
             }
         }
+
+        $bottomRelated = $related->isNotEmpty()
+            ? $related->take(3)
+            : ($latestArticles ?? collect())->where('id', '!=', $article->id)->take(3);
     @endphp
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 py-6">
         {{-- Main Article Column --}}
         <div class="lg:col-span-8 min-w-0">
-            {{-- Category Eyebrow --}}
-            <div class="flex flex-wrap items-center gap-2 text-xs mb-2">
+            {{-- Breadcrumb Navigation --}}
+            <nav class="flex flex-wrap items-center gap-1.5 text-xs mb-3 text-ink-secondary" aria-label="ব্রেডক্রাম্ব">
+                <a href="/" class="hover:text-crimson transition-colors">হোম</a>
                 @if ($article->category)
+                    <span>/</span>
                     <a href="/{{ $article->category->slug }}" class="font-bold text-crimson hover:underline">
                         {{ $article->category->name_bn }}
                     </a>
                 @endif
                 @if ($article->subcategory)
-                    <span class="text-ink-secondary">/</span>
-                    <a href="/{{ $article->category?->slug }}/{{ $article->subcategory->slug }}" class="font-semibold text-ink-secondary hover:text-crimson">
+                    <span>/</span>
+                    <a href="/{{ $article->category?->slug }}/{{ $article->subcategory->slug }}" class="font-semibold text-ink-secondary hover:text-crimson transition-colors">
                         {{ $article->subcategory->name_bn }}
                     </a>
                 @endif
-            </div>
+                @if ($article->district)
+                    <a
+                        href="/country-map?district={{ $article->district->slug }}"
+                        class="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-muted border border-line text-[11px] font-medium text-ink hover:border-crimson hover:text-crimson transition-colors"
+                    >
+                        <svg class="w-3 h-3 text-crimson" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6-5.686-6-10a6 6 0 1 1 12 0c0 4.314-6 10-6 10z"/>
+                            <circle cx="12" cy="11" r="2"/>
+                        </svg>
+                        {{ $article->district->name_bn }}
+                    </a>
+                @endif
+            </nav>
 
             @if (!empty($article->kicker))
                 <p class="text-sm sm:text-base font-semibold text-crimson mb-1">{{ $article->kicker }}</p>
@@ -66,7 +95,7 @@
                 {{ $article->title }}
             </h1>
 
-            {{-- Byline & Publish Timestamp --}}
+            {{-- Byline, Publish Timestamp & Reading Time --}}
             <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-secondary">
                 <span class="font-bold text-ink">
                     @if ($article->author)
@@ -82,12 +111,32 @@
                         প্রকাশিত: {{ \App\Support\BanglaHelper::formatDateTimeBn($publishedAt) }}
                     </time>
                 @endif
+                @if ($showUpdated)
+                    <time datetime="{{ $article->updated_at->utc()->toIso8601ZuluString() }}" class="text-xs">
+                        আপডেট: {{ \App\Support\BanglaHelper::formatDateTimeBn($article->updated_at) }}
+                    </time>
+                @endif
+                <span class="inline-flex items-center gap-1 text-xs">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path stroke-linecap="round" d="M12 7v5l3 2"/>
+                    </svg>
+                    পড়তে সময় লাগবে {{ \App\Support\BanglaHelper::toBnDigits($readingMinutes) }} মিনিট
+                </span>
             </div>
 
-            {{-- Interactive Toolbar Island (Share, Copy, Font Resize, Print, 3s Dwell View Ping) --}}
+            {{-- Interactive Toolbar Island (Share, Copy, Font Resize, Print, Progress Bar, 3s Dwell View Ping) --}}
+            @php
+                $toolbarProps = [
+                    'articleId' => $article->id,
+                    'title' => $article->title,
+                    'url' => url($article->url),
+                    'isPreview' => !empty($isPreview),
+                ];
+            @endphp
             <div
                 data-island="ArticleToolbar"
-                data-props='@json(["articleId" => $article->id, "title" => $article->title, "url" => url($article->url)])'
+                data-props='@json($toolbarProps, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS)'
             ></div>
 
             {{-- Featured 16:9 Image & Caption --}}
@@ -95,9 +144,13 @@
                 <div class="aspect-video overflow-hidden rounded-md bg-muted">
                     <img
                         src="{{ $imgSrc }}"
+                        @if ($imgSrcset)
+                            srcset="{{ $imgSrcset }}"
+                            sizes="(max-width: 1024px) 100vw, 820px"
+                        @endif
                         alt="{{ $article->featuredImage?->alt_text ?: $article->title }}"
-                        width="640"
-                        height="360"
+                        width="960"
+                        height="540"
                         fetchpriority="high"
                         loading="eager"
                         class="w-full h-full object-cover"
@@ -128,17 +181,17 @@
                 <p class="text-sm font-bold text-ink">আপডেট পেতে ফলো করুন</p>
                 <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
                     @if (!empty($siteSettings['google_news_url']))
-                        <a href="{{ $siteSettings['google_news_url'] }}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-card border border-line text-ink hover:border-crimson hover:text-crimson transition-colors">
+                        <a href="{{ $siteSettings['google_news_url'] }}" target="_blank" rel="noopener noreferrer" class="btn-tactile px-3 py-1.5 rounded-full bg-card border border-line text-ink hover:border-crimson hover:text-crimson transition-colors">
                             Google News
                         </a>
                     @endif
                     @if (!empty($siteSettings['whatsapp_url']))
-                        <a href="{{ $siteSettings['whatsapp_url'] }}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-[#25D366] text-white hover:opacity-90 transition-opacity">
+                        <a href="{{ $siteSettings['whatsapp_url'] }}" target="_blank" rel="noopener noreferrer" class="btn-tactile px-3 py-1.5 rounded-full bg-[#25D366] text-white hover:opacity-90 transition-opacity">
                             WhatsApp
                         </a>
                     @endif
                     @if (!empty($siteSettings['messenger_url']))
-                        <a href="{{ $siteSettings['messenger_url'] }}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-[#0084FF] text-white hover:opacity-90 transition-opacity">
+                        <a href="{{ $siteSettings['messenger_url'] }}" target="_blank" rel="noopener noreferrer" class="btn-tactile px-3 py-1.5 rounded-full bg-[#0084FF] text-white hover:opacity-90 transition-opacity">
                             Messenger
                         </a>
                     @endif
@@ -161,6 +214,21 @@
             @endif
 
             @include('components.ad-slot', ['slotKey' => 'article_bottom_banner', 'categoryId' => $article->category_id])
+
+            {{-- Bottom Related Strip (especially helpful on mobile & long reads) --}}
+            @if ($bottomRelated->isNotEmpty())
+                <section class="mt-8 pt-6 border-t border-line no-print" aria-label="সম্পর্কিত আরও সংবাদ">
+                    @include('components.section-header', [
+                        'title' => 'সম্পর্কিত আরও সংবাদ',
+                        'url' => $article->category ? "/{$article->category->slug}" : '/latest-news',
+                    ])
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        @foreach ($bottomRelated as $relCard)
+                            @include('components.article-card-vertical', ['article' => $relCard, 'showExcerpt' => false])
+                        @endforeach
+                    </div>
+                </section>
+            @endif
         </div>
 
         {{-- Sidebar Column --}}

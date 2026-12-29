@@ -29,9 +29,24 @@
                         <input type="text" name="photographer_name" value="{{ old('photographer_name', $gallery->photographer_name) }}" class="w-full h-9 rounded border border-line bg-surface px-3 text-sm" placeholder="যেমন: নিজস্ব আলোকচিত্রী">
                     </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold mb-1">সংক্ষিপ্ত বিবরণ</label>
-                    <textarea name="description" rows="3" class="w-full rounded border border-line bg-surface px-3 py-2 text-sm" placeholder="অ্যালবামের প্রেক্ষাপট লিখুন...">{{ old('description', $gallery->description) }}</textarea>
+                @php
+                    $galleryDescProps = [
+                        'name' => 'description',
+                        'label' => 'অ্যালবামের বিবরণ (কাস্টম রিচ এডিটর)',
+                        'initialValue' => (string) old('description', $gallery->description ?? ''),
+                        'compact' => true,
+                        'minHeight' => 180,
+                        'canUseTrustedScripts' => auth()->user()?->hasRole('super_admin') ?? false,
+                        'allowRelated' => false,
+                        'allowMedia' => true,
+                        'placeholder' => 'অ্যালবামের প্রেক্ষাপট ও বিস্তারিত বিবরণ লিখুন...',
+                    ];
+                @endphp
+                <div
+                    data-admin-island="RichTextEditor"
+                    data-props='@json($galleryDescProps, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS)'
+                >
+                    <textarea name="description" rows="4" class="w-full rounded border border-line bg-surface px-3 py-2 text-sm">{{ old('description', $gallery->description) }}</textarea>
                 </div>
             </div>
 

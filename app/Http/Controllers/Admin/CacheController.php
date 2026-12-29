@@ -23,8 +23,15 @@ class CacheController extends Controller
             CacheKeys::widgetPopular('7d'),
             CacheKeys::ADS_ACTIVE,
             CacheKeys::POLL_ACTIVE,
+            CacheKeys::FOOTER_PAGES,
+            CacheKeys::DEFAULT_DISTRICT,
+            CacheKeys::SEO_REDIRECTS,
+            CacheKeys::ROBOTS_TXT,
             CacheKeys::FEED_RSS,
+            CacheKeys::FEED_SITEMAP,
             CacheKeys::FEED_SITEMAP_NEWS,
+            CacheKeys::FEED_SITEMAP_IMAGES,
+            CacheKeys::FEED_SITEMAP_VIDEOS,
         ] as $key) {
             Cache::forget($key);
         }

@@ -184,7 +184,7 @@ class ArticleService
      */
     public function getRelated(Article $article, int $limit = 15): Collection
     {
-        return Article::query()
+        $query = fn (): Collection => Article::query()
             ->published()
             ->with(['category', 'subcategory', 'featuredImage'])
             ->where('category_id', $article->category_id)
@@ -192,6 +192,16 @@ class ArticleService
             ->orderByDesc('published_at')
             ->limit($limit)
             ->get();
+
+        if ($limit === 15) {
+            return Cache::remember(
+                CacheKeys::articleRelated($article->id),
+                now()->addMinutes(10),
+                $query
+            );
+        }
+
+        return $query();
     }
 
     public function search(string $query, int $perPage = 20): LengthAwarePaginator

@@ -18,8 +18,15 @@ final class CacheKeys
     public const WIDGET_LATEST = 'widget:latest:v1';
     public const ADS_ACTIVE = 'ads:active:v1';
     public const POLL_ACTIVE = 'poll:active:v1';
+    public const FOOTER_PAGES = 'site:footer_pages:v1';
+    public const DEFAULT_DISTRICT = 'prayer:default_district:v1';
+    public const SEO_REDIRECTS = 'seo:redirects:v1';
+    public const ROBOTS_TXT = 'seo:robots_txt:v1';
     public const FEED_RSS = 'feed:rss:v1';
+    public const FEED_SITEMAP = 'feed:sitemap:v1';
     public const FEED_SITEMAP_NEWS = 'feed:sitemap:news:v1';
+    public const FEED_SITEMAP_IMAGES = 'feed:sitemap:images:v1';
+    public const FEED_SITEMAP_VIDEOS = 'feed:sitemap:videos:v1';
 
     public static function widgetPopular(string $window = '24h'): string
     {
@@ -31,6 +38,11 @@ final class CacheKeys
     public static function article(int $id): string
     {
         return "article:{$id}:v1";
+    }
+
+    public static function articleRelated(int $id): string
+    {
+        return "article:{$id}:related:v1";
     }
 
     public static function categoryPage(string $slug, int $page = 1): string

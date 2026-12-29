@@ -32,7 +32,7 @@
                 @endforeach
             </div>
 
-            <div>{{ $polls->links() }}</div>
+            @include('components.pagination', ['paginator' => $polls])
         @else
             <div class="py-14 text-center rounded-lg border border-line bg-card text-ink-secondary text-sm">
                 এখনো কোনো অনলাইন জরিপ চালু নেই।

@@ -17,7 +17,7 @@
                             href="https://www.youtube.com/watch?v={{ $video->youtube_id }}"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="group block"
+                            class="group card-smooth block"
                         >
                             <div class="relative aspect-video rounded overflow-hidden bg-black/40">
                                 <img

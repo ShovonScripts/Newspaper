@@ -97,6 +97,10 @@
                     <a href="{{ route('admin.pages.index') }}" class="block px-3 py-2 rounded {{ request()->routeIs('admin.pages.*') ? 'bg-crimson text-white font-semibold' : 'text-white/80 hover:bg-white/10' }}">
                         স্ট্যাটিক পেজ
                     </a>
+                    <a href="{{ route('admin.seo.index') }}" class="flex items-center justify-between px-3 py-2 rounded {{ request()->routeIs('admin.seo.*') ? 'bg-crimson text-white font-semibold' : 'text-white/80 hover:bg-white/10' }}">
+                        <span>SEO কমান্ড সেন্টার</span>
+                        <span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">PRO</span>
+                    </a>
                 </div>
             @endif
 

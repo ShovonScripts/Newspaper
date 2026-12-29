@@ -9,7 +9,7 @@
         @include('components.home.lead-section')
     @else
         <section class="py-12 text-center border-b border-line">
-            <h1 class="text-2xl font-bold text-ink">{{ config('news.brand.name_bn', 'বাংলা মেইল') }}</h1>
+            <h1 class="text-2xl font-bold text-ink">{{ $siteSettings['site_name_bn'] ?? config('news.brand.name_bn', 'বাংলা মেইল') }}</h1>
             <p class="mt-2 text-sm text-ink-secondary">এখনো কোনো সংবাদ প্রকাশিত হয়নি।</p>
         </section>
     @endif

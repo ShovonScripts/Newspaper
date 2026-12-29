@@ -43,6 +43,11 @@ const sunriseTime = computed(() =>
 );
 
 async function changeDistrict() {
+    if (!props.compact) {
+        window.location.href = `/namaz-time?district=${encodeURIComponent(selectedDistrict.value)}`;
+        return;
+    }
+
     try {
         const res = await fetch(`/api/v1/prayer-times?district=${encodeURIComponent(selectedDistrict.value)}`, {
             headers: { Accept: 'application/json' },
@@ -73,7 +78,7 @@ onBeforeUnmount(() => {
                 <h3 class="text-base font-bold leading-tight">
                     <a href="/namaz-time" class="hover:underline">নামাজের সময়সূচি</a>
                 </h3>
-                <p class="text-[11px] opacity-90 mt-0.5">{{ data.district?.name_bn }} বিভাগ</p>
+                <p class="text-[11px] opacity-90 mt-0.5">{{ data.district?.name_bn }} জেলা</p>
             </div>
             <a href="/namaz-time" class="text-[11px] bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-full transition-colors">
                 বিস্তারিত

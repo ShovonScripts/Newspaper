@@ -41,8 +41,11 @@ class ArticleObserver
             CacheKeys::BREAKING_LATEST,
             CacheKeys::WIDGET_LATEST,
             CacheKeys::FEED_RSS,
+            CacheKeys::FEED_SITEMAP,
             CacheKeys::FEED_SITEMAP_NEWS,
+            CacheKeys::FEED_SITEMAP_IMAGES,
             CacheKeys::article($article->id),
+            CacheKeys::articleRelated($article->id),
         ] as $key) {
             Cache::forget($key);
         }

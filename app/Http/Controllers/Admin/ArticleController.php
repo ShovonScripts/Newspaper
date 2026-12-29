@@ -9,6 +9,8 @@ use App\Models\District;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\Services\ArticleService;
+use App\Services\IndexNowService;
+use App\Services\SeoAnalyzerService;
 use App\Services\SeoSchemaService;
 use App\Support\ActivityLogger;
 use App\Support\CacheKeys;
@@ -28,7 +30,9 @@ class ArticleController extends Controller
     public function __construct(
         private readonly HtmlSanitizer $sanitizer,
         private readonly ArticleService $articleService,
-        private readonly SeoSchemaService $seoSchemaService
+        private readonly SeoSchemaService $seoSchemaService,
+        private readonly SeoAnalyzerService $seoAnalyzer,
+        private readonly IndexNowService $indexNow
     ) {}
 
     public function index(Request $request): View
@@ -52,11 +56,10 @@ class ArticleController extends Controller
             ->when($flag === 'breaking', fn ($qb) => $qb->where('is_breaking', true))
             ->when($flag === 'special', fn ($qb) => $qb->where('is_special', true))
             ->when($q !== '', fn ($qb) => $qb->where('title', 'like', "%{$q}%"))
-            ->when(
-                $sort === 'views',
-                fn ($qb) => $qb->orderByDesc('view_count'),
-                fn ($qb) => $qb->orderByDesc('id')
-            )
+            ->when($sort === 'views', fn ($qb) => $qb->orderByDesc('view_count'))
+            ->when($sort === 'seo_low', fn ($qb) => $qb->orderBy('seo_score')->orderByDesc('id'))
+            ->when($sort === 'seo_high', fn ($qb) => $qb->orderByDesc('seo_score')->orderByDesc('id'))
+            ->when(! in_array($sort, ['views', 'seo_low', 'seo_high'], true), fn ($qb) => $qb->orderByDesc('id'))
             ->paginate(20)
             ->withQueryString();
 
@@ -97,7 +100,8 @@ class ArticleController extends Controller
         $data = $this->validateArticle($request);
         $this->enforcePublishPermissions($request, $canPublish, $data);
 
-        $data['body_html'] = $this->sanitizer->clean($data['body_html']);
+        $allowTrusted = $user->hasRole('super_admin') && $request->boolean('allow_trusted_code');
+        $data['body_html'] = $this->sanitizer->clean($data['body_html'], $allowTrusted);
         $data['slug'] = Str::limit(Str::slug($data['title']), 280, '') ?: 'news-'.time();
         $data['author_id'] = $canPublish && ! empty($data['author_id'])
             ? (int) $data['author_id']
@@ -107,8 +111,25 @@ class ArticleController extends Controller
         $tagIds = $data['tag_ids'] ?? [];
         unset($data['tag_ids']);
 
+        $data['seo_score'] = $this->seoAnalyzer->analyze([
+            'title' => $data['title'] ?? '',
+            'meta_title' => $data['meta_title'] ?? '',
+            'excerpt' => $data['excerpt'] ?? '',
+            'meta_description' => $data['meta_description'] ?? '',
+            'body_html' => $data['body_html'] ?? '',
+            'focus_keyword' => $data['focus_keyword'] ?? '',
+            'featured_image_id' => $data['featured_image_id'] ?? null,
+            'image_caption' => $data['image_caption'] ?? '',
+            'tag_count' => count($tagIds),
+        ])['score'];
+
         $article = Article::create($data);
         $article->tags()->sync($tagIds);
+
+        if ($article->status === 'published' && $this->indexNow->isAutoPingEnabled()) {
+            $article->loadMissing(['category', 'subcategory']);
+            $this->indexNow->submitUrls([url($article->url)]);
+        }
 
         ActivityLogger::log('article.created', "নতুন সংবাদ তৈরি ({$article->status}): {$article->title}", $article);
 
@@ -135,7 +156,8 @@ class ArticleController extends Controller
         $data = $this->validateArticle($request);
         $this->enforcePublishPermissions($request, $canPublish, $data, $article);
 
-        $data['body_html'] = $this->sanitizer->clean($data['body_html']);
+        $allowTrusted = $user->hasRole('super_admin') && $request->boolean('allow_trusted_code');
+        $data['body_html'] = $this->sanitizer->clean($data['body_html'], $allowTrusted);
         $data['slug'] = Str::limit(Str::slug($data['title']), 280, '') ?: $article->slug;
         if (! $canPublish) {
             unset($data['author_id']);
@@ -149,8 +171,25 @@ class ArticleController extends Controller
         $tagIds = $data['tag_ids'] ?? [];
         unset($data['tag_ids']);
 
+        $data['seo_score'] = $this->seoAnalyzer->analyze([
+            'title' => $data['title'] ?? '',
+            'meta_title' => $data['meta_title'] ?? '',
+            'excerpt' => $data['excerpt'] ?? '',
+            'meta_description' => $data['meta_description'] ?? '',
+            'body_html' => $data['body_html'] ?? '',
+            'focus_keyword' => $data['focus_keyword'] ?? '',
+            'featured_image_id' => $data['featured_image_id'] ?? null,
+            'image_caption' => $data['image_caption'] ?? '',
+            'tag_count' => count($tagIds),
+        ])['score'];
+
         $article->update($data);
         $article->tags()->sync($tagIds);
+
+        if ($article->status === 'published' && $this->indexNow->isAutoPingEnabled()) {
+            $article->loadMissing(['category', 'subcategory']);
+            $this->indexNow->submitUrls([url($article->url)]);
+        }
 
         ActivityLogger::log('article.updated', "সংবাদ আপডেট ({$article->status}): {$article->title}", $article);
 
@@ -499,6 +538,12 @@ class ArticleController extends Controller
             'published_at' => ['nullable', 'string'],
             'meta_title' => ['nullable', 'string', 'max:180'],
             'meta_description' => ['nullable', 'string', 'max:300'],
+            'focus_keyword' => ['nullable', 'string', 'max:120'],
+            'meta_keywords' => ['nullable', 'string', 'max:300'],
+            'canonical_url' => ['nullable', 'url', 'max:500'],
+            'meta_robots' => ['nullable', 'string', 'max:80'],
+            'og_title' => ['nullable', 'string', 'max:200'],
+            'og_description' => ['nullable', 'string', 'max:320'],
             'tag_ids' => ['nullable', 'array'],
             'tag_ids.*' => ['integer', 'exists:tags,id'],
         ]);
@@ -592,6 +637,13 @@ class ArticleController extends Controller
             'published_at' => $article->published_at ? $article->published_at->copy()->setTimezone($tz)->format('Y-m-d\TH:i') : '',
             'meta_title' => $article->meta_title ?? '',
             'meta_description' => $article->meta_description ?? '',
+            'focus_keyword' => $article->focus_keyword ?? '',
+            'meta_keywords' => $article->meta_keywords ?? '',
+            'canonical_url' => $article->canonical_url ?? '',
+            'meta_robots' => $article->meta_robots ?? '',
+            'og_title' => $article->og_title ?? '',
+            'og_description' => $article->og_description ?? '',
+            'seo_score' => (int) ($article->seo_score ?? 0),
             'tags' => $article->exists
                 ? $article->tags->map(fn ($t) => ['id' => $t->id, 'name_bn' => $t->name_bn, 'slug' => $t->slug])->values()->all()
                 : [],
@@ -606,13 +658,16 @@ class ArticleController extends Controller
                 'categories' => $categories->map(fn ($c) => [
                     'id' => $c->id,
                     'name_bn' => $c->name_bn,
-                    'children' => $c->children->map(fn ($sub) => ['id' => $sub->id, 'name_bn' => $sub->name_bn])->values()->all(),
+                    'slug' => $c->slug,
+                    'children' => $c->children->map(fn ($sub) => ['id' => $sub->id, 'name_bn' => $sub->name_bn, 'slug' => $sub->slug])->values()->all(),
                 ])->values()->all(),
                 'districts' => $districts->toArray(),
                 'authors' => $authors->map(fn ($u) => ['id' => $u->id, 'label' => ($u->name_bn ?: $u->name).($u->designation_bn ? " ({$u->designation_bn})" : '')])->values()->all(),
                 'canPublish' => $user->can('publish', Article::class),
                 'canCreateTags' => $user->isEditorialManager(),
-                'siteName' => (string) config('news.brand.name_bn', 'বাংলা মেইল'),
+                'canUseTrustedScripts' => $user->hasRole('super_admin'),
+                'siteName' => $this->seoSchemaService->siteName(),
+                'siteHost' => parse_url(url('/'), PHP_URL_HOST) ?: 'banglamail.local',
             ],
         ];
     }

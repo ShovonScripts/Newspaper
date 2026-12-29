@@ -8,8 +8,10 @@ use App\Services\ArticleService;
 use App\Services\HomePageService;
 use App\Services\PrayerTimeService;
 use App\Services\SeoSchemaService;
+use App\Support\CacheKeys;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
@@ -57,9 +59,13 @@ class HomeController extends Controller
             $activePoll = $featuredPoll->toPublicPayload($votedOptionId);
         }
 
-        $dhaka = Schema::hasTable('districts')
-            ? District::query()->where('slug', config('news.prayer.default_district', 'dhaka'))->first()
-            : null;
+        $dhaka = Cache::remember(
+            CacheKeys::DEFAULT_DISTRICT,
+            now()->addHours(24),
+            fn () => Schema::hasTable('districts')
+                ? District::query()->where('slug', config('news.prayer.default_district', 'dhaka'))->first()
+                : null
+        );
         $prayerTimes = $dhaka ? $this->prayerTimeService->getDailyTimes($dhaka) : null;
 
         $latestSummaries = collect($payload['latest'])

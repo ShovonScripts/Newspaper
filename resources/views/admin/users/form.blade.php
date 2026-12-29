@@ -22,7 +22,25 @@
             <div class="sm:col-span-2"><label class="block text-xs font-bold mb-1">পাসওয়ার্ড {{ $user->exists ? '(পরিবর্তন করতে চাইলে লিখুন)' : '*' }}</label><input type="password" name="password" @required(!$user->exists) class="w-full h-9 rounded border border-line bg-surface px-3 text-sm"></div>
             <div class="sm:col-span-2"><label class="block text-xs font-bold mb-1">প্রোফাইল ছবি (Avatar)</label><input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" class="text-sm"></div>
         </div>
-        <div><label class="block text-xs font-bold mb-1">জীবনী (Bio)</label><textarea name="bio" rows="2" class="w-full rounded border border-line bg-surface p-2.5 text-sm">{{ old('bio', $user->bio) }}</textarea></div>
+        @php
+            $userBioProps = [
+                'name' => 'bio',
+                'label' => 'জীবনী (Bio)',
+                'initialValue' => (string) old('bio', $user->bio ?? ''),
+                'compact' => true,
+                'minHeight' => 150,
+                'canUseTrustedScripts' => false,
+                'allowRelated' => false,
+                'allowMedia' => false,
+                'placeholder' => 'লেখকের সংক্ষিপ্ত পরিচিতি লিখুন...',
+            ];
+        @endphp
+        <div
+            data-admin-island="RichTextEditor"
+            data-props='@json($userBioProps, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS)'
+        >
+            <textarea name="bio" rows="2" class="w-full rounded border border-line bg-surface p-2.5 text-sm">{{ old('bio', $user->bio) }}</textarea>
+        </div>
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $user->is_active ?? true)) class="accent-crimson"> সক্রিয় অ্যাকাউন্ট</label>
         <button type="submit" class="px-5 py-2 rounded bg-crimson text-white text-sm font-bold cursor-pointer">সংরক্ষণ করুন</button>
     </form>

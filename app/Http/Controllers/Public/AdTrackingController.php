@@ -11,7 +11,7 @@ class AdTrackingController extends Controller
 {
     public function click(AdSlot $ad): RedirectResponse
     {
-        if (! $ad->is_active || empty($ad->target_url)) {
+        if ($ad->schedule_status !== 'running' || empty($ad->target_url)) {
             abort(404);
         }
 

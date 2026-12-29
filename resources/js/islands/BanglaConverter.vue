@@ -1,9 +1,25 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
+import { toBnDigits } from '../composables/useBanglaDigits';
 
 const unicodeText = ref('');
 const bijoyText = ref('');
 const copiedSide = ref('');
+
+function countWords(text) {
+    const trimmed = (text || '').trim();
+    return trimmed ? trimmed.split(/\s+/).length : 0;
+}
+
+const unicodeStats = computed(() => ({
+    chars: toBnDigits(unicodeText.value.length),
+    words: toBnDigits(countWords(unicodeText.value)),
+}));
+
+const bijoyStats = computed(() => ({
+    chars: toBnDigits(bijoyText.value.length),
+    words: toBnDigits(countWords(bijoyText.value)),
+}));
 
 // Ordered longest-first so conjuncts convert cleanly before single characters
 const CONJUNCT_AND_CHAR_MAP = [
@@ -159,7 +175,18 @@ async function copyText(side) {
     const val = side === 'unicode' ? unicodeText.value : bijoyText.value;
     if (!val) return;
     try {
-        await navigator.clipboard.writeText(val);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(val);
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = val;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        }
         copiedSide.value = side;
         setTimeout(() => {
             if (copiedSide.value === side) {
@@ -197,6 +224,9 @@ async function copyText(side) {
                     placeholder="এখানে ইউনিকোড বাংলা লেখা পেস্ট বা টাইপ করুন..."
                     class="w-full flex-1 rounded-md border border-line bg-surface p-3 text-base text-ink leading-relaxed focus:border-crimson focus:outline-none"
                 ></textarea>
+                <p class="mt-2 text-[11px] text-ink-secondary text-right">
+                    অক্ষর: {{ unicodeStats.chars }} · শব্দ: {{ unicodeStats.words }}
+                </p>
             </div>
 
             <!-- Bijoy Box -->
@@ -221,6 +251,9 @@ async function copyText(side) {
                     placeholder="এখানে বিজয় ANSI লেখা পেস্ট করুন..."
                     class="w-full flex-1 rounded-md border border-line bg-surface p-3 text-base text-ink leading-relaxed focus:border-crimson focus:outline-none"
                 ></textarea>
+                <p class="mt-2 text-[11px] text-ink-secondary text-right">
+                    অক্ষর: {{ bijoyStats.chars }} · শব্দ: {{ bijoyStats.words }}
+                </p>
             </div>
         </div>
 

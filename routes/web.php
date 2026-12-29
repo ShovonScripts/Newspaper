@@ -46,10 +46,16 @@ Route::get('/page/{slug}', [PageController::class, 'show'])
     ->where('slug', '[a-z0-9-]+')
     ->name('page.show');
 
-// XML Feeds & Sitemaps
+// XML Feeds, Sitemaps, Robots & IndexNow Verification
 Route::get('/rss/rss.xml', [FeedController::class, 'rss'])->name('feeds.rss');
 Route::get('/sitemap.xml', [FeedController::class, 'sitemap'])->name('feeds.sitemap');
 Route::get('/news-sitemap.xml', [FeedController::class, 'newsSitemap'])->name('feeds.news-sitemap');
+Route::get('/image-sitemap.xml', [FeedController::class, 'imageSitemap'])->name('feeds.image-sitemap');
+Route::get('/video-sitemap.xml', [FeedController::class, 'videoSitemap'])->name('feeds.video-sitemap');
+Route::get('/robots.txt', [FeedController::class, 'robots'])->name('feeds.robots');
+Route::get('/{key}.txt', [FeedController::class, 'indexNowKey'])
+    ->where('key', '[a-f0-9]{32}')
+    ->name('feeds.indexnow-key');
 
 // Static-Cached Image Optimization & OG Banner Routes
 Route::get('/img/resize/{preset}/{path}', [ImageController::class, 'resize'])
@@ -70,19 +76,19 @@ require base_path('routes/admin.php');
 |--------------------------------------------------------------------------
 */
 Route::get('/{category}/{subcategory}/{id}', [ArticleController::class, 'showSub'])
-    ->where(['category' => '[a-z0-9-]+', 'subcategory' => '[a-z0-9-]+'])
+    ->where(['category' => '(?!admin(?:/|$))[a-z0-9-]+', 'subcategory' => '[a-z0-9-]+'])
     ->whereNumber('id')
     ->name('article.show.sub');
 
 Route::get('/{category}/{id}', [ArticleController::class, 'show'])
-    ->where('category', '[a-z0-9-]+')
+    ->where('category', '(?!admin(?:/|$))[a-z0-9-]+')
     ->whereNumber('id')
     ->name('article.show');
 
 Route::get('/{category}/{subcategory}', [CategoryController::class, 'showSub'])
-    ->where(['category' => '[a-z0-9-]+', 'subcategory' => '[a-z0-9-]+'])
+    ->where(['category' => '(?!admin(?:/|$))[a-z0-9-]+', 'subcategory' => '[a-z0-9-]+'])
     ->name('category.show.sub');
 
 Route::get('/{category}', [CategoryController::class, 'show'])
-    ->where('category', '[a-z0-9-]+')
+    ->where('category', '(?!admin(?:/|$))[a-z0-9-]+')
     ->name('category.show');

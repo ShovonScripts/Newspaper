@@ -117,9 +117,27 @@
 
             {{-- Script / AdSense Box (Super Admin Only) --}}
             @if (auth()->user()->hasRole('super_admin'))
+                @php
+                    $adCodeProps = [
+                        'name' => 'code_html',
+                        'label' => 'HTML / CSS / JavaScript বিজ্ঞাপন কোড (সুপার অ্যাডমিন)',
+                        'initialValue' => (string) old('code_html', $ad->code_html ?? ''),
+                        'initialMode' => 'code',
+                        'compact' => true,
+                        'minHeight' => 240,
+                        'canUseTrustedScripts' => true,
+                        'allowRelated' => false,
+                        'allowMedia' => false,
+                        'placeholder' => '<ins class="adsbygoogle" ...></ins>',
+                    ];
+                @endphp
                 <div id="ad-script-section" class="rounded-lg border border-line bg-card p-5 space-y-2">
-                    <h2 class="text-sm font-bold border-b border-line pb-2">HTML / Script Code (শুধুমাত্র সুপার অ্যাডমিন)</h2>
-                    <textarea name="code_html" rows="5" class="w-full rounded border border-line bg-surface p-2.5 text-xs font-mono" placeholder="<ins class='adsbygoogle' ...></ins>">{{ old('code_html', $ad->code_html) }}</textarea>
+                    <div
+                        data-admin-island="RichTextEditor"
+                        data-props='@json($adCodeProps, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS)'
+                    >
+                        <textarea name="code_html" rows="6" class="w-full rounded border border-line bg-surface p-2.5 text-xs font-mono">{{ old('code_html', $ad->code_html) }}</textarea>
+                    </div>
                 </div>
             @endif
         </div>

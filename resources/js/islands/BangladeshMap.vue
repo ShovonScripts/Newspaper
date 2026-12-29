@@ -109,6 +109,12 @@ async function selectDistrict(slug, page = 1) {
     isLoading.value = true;
     errorMessage.value = '';
     try {
+        if (typeof window !== 'undefined' && window.history?.replaceState) {
+            const nextUrl = page > 1
+                ? `/country-map?district=${encodeURIComponent(slug)}&page=${page}`
+                : `/country-map?district=${encodeURIComponent(slug)}`;
+            window.history.replaceState(null, '', nextUrl);
+        }
         const res = await fetch(`/api/v1/districts/${encodeURIComponent(slug)}/news?page=${page}`, {
             headers: { Accept: 'application/json' },
         });
@@ -199,6 +205,7 @@ async function selectDistrict(slug, page = 1) {
                                 :aria-label="`${node.name_bn} জেলা (${toBnDigits(node.articles_count)}টি সংবাদ)`"
                                 @click="selectDistrict(node.slug)"
                                 @keydown.enter.prevent="selectDistrict(node.slug)"
+                                @keydown.space.prevent="selectDistrict(node.slug)"
                                 @mouseenter="hoveredDistrict = node"
                                 @mouseleave="hoveredDistrict = null"
                             >

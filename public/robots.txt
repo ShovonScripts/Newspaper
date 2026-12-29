@@ -2,7 +2,11 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /admin/
+Disallow: /api/
+Disallow: /ad/click/
+Disallow: /search?*
 
-# Replace relative paths with your full production HTTPS domain after launch if desired.
 Sitemap: /sitemap.xml
 Sitemap: /news-sitemap.xml
+Sitemap: /image-sitemap.xml
+Sitemap: /video-sitemap.xml

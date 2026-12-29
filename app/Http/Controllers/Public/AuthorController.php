@@ -4,10 +4,15 @@ namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\SeoSchemaService;
 use Illuminate\Contracts\View\View;
 
 class AuthorController extends Controller
 {
+    public function __construct(
+        private readonly SeoSchemaService $seoSchemaService
+    ) {}
+
     public function show(string $slug): View
     {
         $author = User::query()
@@ -21,15 +26,8 @@ class AuthorController extends Controller
             ->orderByDesc('published_at')
             ->paginate((int) config('news.pagination.author', 20));
 
-        $displayName = $author->name_bn ?: $author->name;
-        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
-
         return view('pages.author', [
-            'seo' => [
-                'title' => "{$displayName} | {$siteName}",
-                'description' => $author->bio ?: "{$displayName}-এর প্রকাশিত সকল সংবাদ।",
-                'canonical' => url("/author/{$author->slug}"),
-            ],
+            'seo' => $this->seoSchemaService->forAuthor($author),
             'author' => $author,
             'articles' => $articles,
         ]);

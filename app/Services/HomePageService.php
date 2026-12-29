@@ -84,6 +84,7 @@ class HomePageService
             now()->addHour(),
             fn (): array => AdSlot::query()
                 ->activeNow()
+                ->orderBy('priority')
                 ->get()
                 ->keyBy('slot_key')
                 ->all()

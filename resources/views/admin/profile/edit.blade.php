@@ -26,7 +26,25 @@
                 <div><label class="block text-xs font-bold mb-1">নাম (বাংলা)</label><input type="text" name="name_bn" value="{{ old('name_bn', $user->name_bn) }}" class="w-full h-9 rounded border border-line bg-surface px-3 text-sm"></div>
                 <div class="sm:col-span-2"><label class="block text-xs font-bold mb-1">পদবি (বাংলা)</label><input type="text" name="designation_bn" value="{{ old('designation_bn', $user->designation_bn) }}" class="w-full h-9 rounded border border-line bg-surface px-3 text-sm"></div>
             </div>
-            <div><label class="block text-xs font-bold mb-1">জীবনী (Bio)</label><textarea name="bio" rows="3" class="w-full rounded border border-line bg-surface p-2.5 text-sm">{{ old('bio', $user->bio) }}</textarea></div>
+            @php
+                $bioProps = [
+                    'name' => 'bio',
+                    'label' => 'জীবনী (Bio)',
+                    'initialValue' => (string) old('bio', $user->bio ?? ''),
+                    'compact' => true,
+                    'minHeight' => 150,
+                    'canUseTrustedScripts' => false,
+                    'allowRelated' => false,
+                    'allowMedia' => false,
+                    'placeholder' => 'আপনার সংক্ষিপ্ত পরিচিতি লিখুন...',
+                ];
+            @endphp
+            <div
+                data-admin-island="RichTextEditor"
+                data-props='@json($bioProps, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS)'
+            >
+                <textarea name="bio" rows="3" class="w-full rounded border border-line bg-surface p-2.5 text-sm">{{ old('bio', $user->bio) }}</textarea>
+            </div>
             <button type="submit" class="px-5 py-2 rounded bg-crimson text-white text-sm font-bold cursor-pointer">প্রোফাইল সংরক্ষণ করুন</button>
         </form>
 

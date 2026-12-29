@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Public;
 use App\Http\Controllers\Controller;
 use App\Models\Article;
 use App\Models\Category;
+use App\Services\SeoSchemaService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,6 +13,9 @@ use Illuminate\Http\Request;
 
 class ArchiveController extends Controller
 {
+    public function __construct(
+        private readonly SeoSchemaService $seoSchemaService
+    ) {}
     public function index(Request $request): View
     {
         $dateInput = trim((string) $request->query('date', ''));
@@ -53,14 +57,14 @@ class ArchiveController extends Controller
             ->orderBy('nav_order')
             ->get(['id', 'name_bn', 'slug']);
 
-        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
+        $siteName = $this->seoSchemaService->siteName();
 
         return view('pages.archive', [
-            'seo' => [
-                'title' => "আর্কাইভ | {$siteName}",
-                'description' => "তারিখ ও বিভাগ অনুযায়ী {$siteName}-এর পুরোনো সংবাদ খুঁজুন।",
-                'canonical' => url('/archive'),
-            ],
+            'seo' => $this->seoSchemaService->forSimplePage(
+                'আর্কাইভ',
+                "তারিখ ও বিভাগ অনুযায়ী {$siteName}-এর পুরোনো সংবাদ খুঁজুন।",
+                '/archive'
+            ),
             'articles' => $articles,
             'categories' => $categories,
             'selectedDate' => $validDate ?? '',

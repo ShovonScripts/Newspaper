@@ -3,7 +3,7 @@
         ? "/img/resize/thumb_sm/{$article->featuredImage->path}"
         : '/images/placeholder-16x9.jpg';
 @endphp
-<article class="group py-2.5 border-b border-line last:border-b-0">
+<article class="group card-smooth py-2.5 border-b border-line last:border-b-0">
     <a href="{{ $article->url }}" class="flex items-start gap-3">
         <div class="w-[108px] shrink-0 aspect-video overflow-hidden rounded bg-muted">
             <img

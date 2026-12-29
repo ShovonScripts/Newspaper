@@ -59,12 +59,8 @@ class CategoryController extends Controller
             $sub
         );
 
-        $seo = $this->seoSchemaService->forCategory($sub);
-        $seo['title'] = "{$sub->name_bn} | {$parent->name_bn} | ".config('news.brand.name_bn', 'বাংলা মেইল');
-        $seo['canonical'] = url("/{$parent->slug}/{$sub->slug}");
-
         return view('pages.category', [
-            'seo' => $seo,
+            'seo' => $this->seoSchemaService->forSubcategory($parent, $sub),
             'category' => $parent,
             'activeSubcategory' => $sub,
             'subcategories' => $parent->children,
@@ -80,14 +76,14 @@ class CategoryController extends Controller
             ->orderByDesc('published_at')
             ->paginate((int) config('news.pagination.latest', 24));
 
-        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
+        $siteName = $this->seoSchemaService->siteName();
 
         return view('pages.latest', [
-            'seo' => [
-                'title' => "সর্বশেষ খবর | {$siteName}",
-                'description' => "বাংলাদেশ ও বিশ্বের সর্বশেষ প্রকাশিত সকল সংবাদ পড়ুন {$siteName}-এ।",
-                'canonical' => url('/latest-news'),
-            ],
+            'seo' => $this->seoSchemaService->forSimplePage(
+                'সর্বশেষ খবর',
+                "বাংলাদেশ ও বিশ্বের সর্বশেষ প্রকাশিত সকল সংবাদ পড়ুন {$siteName}-এ।",
+                '/latest-news'
+            ),
             'articles' => $articles,
         ]);
     }

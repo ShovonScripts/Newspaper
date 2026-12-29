@@ -148,12 +148,17 @@ class SettingController extends Controller
         ]);
 
         if ($request->hasFile('logo')) {
-            $ext = strtolower($request->file('logo')->getClientOriginalExtension() ?: 'png');
+            $file = $request->file('logo');
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
             if (! in_array($ext, ['svg', 'png', 'webp'], true)) {
                 $ext = 'png';
             }
             $fileName = "custom-logo.{$ext}";
-            $request->file('logo')->move(public_path('images'), $fileName);
+            $destPath = public_path("images/{$fileName}");
+            $file->move(public_path('images'), $fileName);
+            if ($ext === 'svg') {
+                $this->sanitizeSvgFile($destPath);
+            }
             SiteSetting::updateOrCreate(
                 ['key' => 'custom_logo_path'],
                 ['group' => 'general', 'value' => "images/{$fileName}"]
@@ -161,12 +166,17 @@ class SettingController extends Controller
         }
 
         if ($request->hasFile('favicon')) {
-            $ext = strtolower($request->file('favicon')->getClientOriginalExtension() ?: 'png');
+            $file = $request->file('favicon');
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
             if (! in_array($ext, ['png', 'ico', 'svg'], true)) {
                 $ext = 'png';
             }
             $fileName = "favicon.{$ext}";
-            $request->file('favicon')->move(public_path('images'), $fileName);
+            $destPath = public_path("images/{$fileName}");
+            $file->move(public_path('images'), $fileName);
+            if ($ext === 'svg') {
+                $this->sanitizeSvgFile($destPath);
+            }
             SiteSetting::updateOrCreate(
                 ['key' => 'favicon_path'],
                 ['group' => 'general', 'value' => "images/{$fileName}"]
@@ -188,6 +198,21 @@ class SettingController extends Controller
         ActivityLogger::log('settings.brand_assets_updated', 'ব্র্যান্ড লোগো / ফেভিকন / OG ব্যানার স্ট্রিপ আপডেট করা হয়েছে।');
 
         return back()->with('success', 'ব্র্যান্ড অ্যাসেট আপডেট হয়েছে।');
+    }
+
+    private function sanitizeSvgFile(string $path): void
+    {
+        if (! is_file($path)) {
+            return;
+        }
+
+        $svg = (string) file_get_contents($path);
+        $svg = (string) preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $svg);
+        $svg = (string) preg_replace('/<foreignObject\b[^>]*>.*?<\/foreignObject>/is', '', $svg);
+        $svg = (string) preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $svg);
+        $svg = (string) preg_replace('/(href|xlink:href)\s*=\s*(?:"\s*javascript:[^"]*"|\'\s*javascript:[^\']*\')/i', '', $svg);
+
+        file_put_contents($path, $svg);
     }
 
     private function countImageCacheFiles(): int

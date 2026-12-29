@@ -72,7 +72,7 @@
                 @endforeach
             </div>
 
-            <div>{{ $galleries->links() }}</div>
+            @include('components.pagination', ['paginator' => $galleries])
         @else
             <div class="py-14 text-center rounded-lg border border-line bg-card text-ink-secondary text-sm">
                 এই বিভাগে এখনো কোনো ফটো গ্যালারি প্রকাশিত হয়নি।

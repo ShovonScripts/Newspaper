@@ -30,6 +30,11 @@
                             <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.2 2h3.4l-7.4 8.5L23 22h-6.8l-5.3-7-6.1 7H1.4l7.9-9.1L1 2h7l4.8 6.4L18.2 2zm-1.2 18h1.9L7.1 3.9H5.1L17 20z"/></svg>
                         </a>
                     @endif
+                    @if (!empty($siteSettings['linkedin_url']))
+                        <a href="{{ $siteSettings['linkedin_url'] }}" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" class="w-8 h-8 rounded-full border border-line bg-card flex items-center justify-center text-ink-secondary hover:text-crimson hover:border-crimson transition-colors">
+                            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 20.4h-3.6v-5.6c0-1.3 0-3-1.8-3s-2.1 1.4-2.1 2.9v5.7H9.3V9h3.4v1.6h.1c.5-.9 1.6-1.9 3.4-1.9 3.6 0 4.3 2.4 4.3 5.5v6.2zM5.3 7.4a2.1 2.1 0 1 1 0-4.2 2.1 2.1 0 0 1 0 4.2zM7.1 20.4H3.5V9h3.6v11.4z"/></svg>
+                        </a>
+                    @endif
                 </div>
             </div>
 
@@ -52,15 +57,26 @@
             {{-- Col 3: Useful Links --}}
             <div>
                 <h3 class="text-base font-bold text-ink mb-3 pb-1 border-b border-line inline-block">দরকারি লিংক</h3>
-                <ul class="space-y-1.5 text-sm text-ink-secondary">
-                    <li><a href="/photo" class="hover:text-crimson transition-colors">ছবিঘর (ফটো গ্যালারি)</a></li>
-                    <li><a href="/poll" class="hover:text-crimson transition-colors">অনলাইন জরিপ</a></li>
-                    @foreach (($footerPages ?? collect()) as $page)
-                        <li>
-                            <a href="/page/{{ $page->slug }}" class="hover:text-crimson transition-colors">{{ $page->title_bn }}</a>
-                        </li>
-                    @endforeach
-                </ul>
+                <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm text-ink-secondary">
+                    <ul class="space-y-1.5">
+                        <li><a href="/latest-news" class="hover:text-crimson transition-colors">সর্বশেষ খবর</a></li>
+                        <li><a href="/photo" class="hover:text-crimson transition-colors">ছবিঘর</a></li>
+                        <li><a href="/poll" class="hover:text-crimson transition-colors">অনলাইন জরিপ</a></li>
+                        <li><a href="/country-map" class="hover:text-crimson transition-colors">জেলার খবর</a></li>
+                        <li><a href="/namaz-time" class="hover:text-crimson transition-colors">নামাজের সময়</a></li>
+                        <li><a href="/calendar" class="hover:text-crimson transition-colors">ক্যালেন্ডার</a></li>
+                    </ul>
+                    <ul class="space-y-1.5">
+                        <li><a href="/archive" class="hover:text-crimson transition-colors">সংবাদ আর্কাইভ</a></li>
+                        <li><a href="/converter" class="hover:text-crimson transition-colors">বাংলা কনভার্টার</a></li>
+                        <li><a href="/rss/rss.xml" class="hover:text-crimson transition-colors">RSS ফিড</a></li>
+                        @foreach (($footerPages ?? collect()) as $page)
+                            <li>
+                                <a href="/page/{{ $page->slug }}" class="hover:text-crimson transition-colors">{{ $page->title_bn }}</a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
             </div>
         </div>
 

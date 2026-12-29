@@ -18,28 +18,47 @@
         {{-- Center Column: Large Overlay Hero + 2 Vertical Cards --}}
         <div class="lg:col-span-6 order-1 lg:order-2 flex flex-col gap-5">
             @php
-                $heroImg = $hero->featuredImage?->path
-                    ? "/img/resize/lead_lg/{$hero->featuredImage->path}"
+                $heroPath = $hero->featuredImage?->path;
+                $heroImg = $heroPath
+                    ? "/img/resize/lead_lg/{$heroPath}"
                     : '/images/placeholder-16x9.jpg';
+                $heroSrcset = $heroPath
+                    ? "/img/resize/lead_lg/{$heroPath} 640w, /img/resize/hero_xl/{$heroPath} 960w"
+                    : null;
             @endphp
-            <article class="relative group overflow-hidden rounded-md bg-nav-charcoal aspect-video">
+            <article class="relative group card-smooth overflow-hidden rounded-md bg-nav-charcoal aspect-video">
                 <a href="{{ $hero->url }}" class="block w-full h-full">
                     <img
                         src="{{ $heroImg }}"
+                        @if ($heroSrcset)
+                            srcset="{{ $heroSrcset }}"
+                            sizes="(max-width: 1024px) 100vw, 620px"
+                        @endif
                         alt="{{ $hero->featuredImage?->alt_text ?: $hero->title }}"
-                        width="640"
-                        height="360"
+                        width="960"
+                        height="540"
                         fetchpriority="high"
                         loading="eager"
                         class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
                     >
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent"></div>
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent"></div>
                     <div class="absolute inset-x-0 bottom-0 p-4 sm:p-5">
-                        @if (!empty($hero->kicker))
-                            <span class="inline-block px-2 py-0.5 mb-2 text-xs font-semibold bg-crimson text-white rounded-sm">
-                                {{ $hero->kicker }}
-                            </span>
-                        @endif
+                        <div class="flex flex-wrap items-center gap-2 mb-2">
+                            @if (!empty($hero->kicker))
+                                <span class="inline-block px-2 py-0.5 text-xs font-semibold bg-crimson text-white rounded-sm">
+                                    {{ $hero->kicker }}
+                                </span>
+                            @elseif ($hero->category)
+                                <span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-crimson text-white rounded-sm">
+                                    {{ $hero->category->name_bn }}
+                                </span>
+                            @endif
+                            @if ($hero->published_at)
+                                <time datetime="{{ $hero->published_at->utc()->toIso8601ZuluString() }}" class="text-[11px] text-white/80">
+                                    {{ \App\Support\BanglaHelper::relativeTimeBn($hero->published_at) }}
+                                </time>
+                            @endif
+                        </div>
                         <h1 class="text-[21px] sm:text-[26px] lg:text-[28px] font-bold leading-[1.3] text-white group-hover:text-amber-200 transition-colors">
                             {{ $hero->title }}
                         </h1>

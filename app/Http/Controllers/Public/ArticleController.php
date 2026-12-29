@@ -36,7 +36,8 @@ class ArticleController extends Controller
         }
 
         $related = $this->articleService->getRelated($article, 15);
-        $latestSummaries = $this->articleService->getLatest(5)
+        $latestCollection = $this->articleService->getLatest(5);
+        $latestSummaries = $latestCollection
             ->map(fn ($item) => $this->articleService->formatSummary($item))
             ->values()
             ->all();
@@ -56,6 +57,7 @@ class ArticleController extends Controller
             'seo' => $seo,
             'article' => $article,
             'related' => $related,
+            'latestArticles' => $latestCollection,
             'latestSummaries' => $latestSummaries,
             'popularSummaries' => $popularSummaries,
         ]);

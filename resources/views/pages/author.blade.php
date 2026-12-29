@@ -16,7 +16,7 @@
                     <p class="text-sm font-semibold text-crimson">{{ $author->designation_bn }}</p>
                 @endif
                 @if (!empty($author->bio))
-                    <p class="mt-1 text-sm text-ink-secondary">{{ $author->bio }}</p>
+                    <div class="mt-1 text-sm text-ink-secondary article-body">{!! $author->bio !!}</div>
                 @endif
                 <p class="mt-1.5 text-xs text-ink-secondary">
                     মোট প্রকাশিত প্রতিবেদন: {{ \App\Support\BanglaHelper::toBnDigits($articles->total()) }}টি

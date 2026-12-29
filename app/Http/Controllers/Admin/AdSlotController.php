@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AdSlotController extends Controller
 {
@@ -232,7 +233,26 @@ class AdSlotController extends Controller
     private function storeBanner(Request $request, string $field): string
     {
         $file = $request->file($field);
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $realMime = $finfo ? (string) finfo_file($finfo, $file->getRealPath()) : '';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+
+        $ext = match ($realMime) {
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+            'image/gif' => 'gif',
+            default => null,
+        };
+
+        if ($ext === null) {
+            throw ValidationException::withMessages([
+                $field => ['শুধুমাত্র বৈধ JPG, PNG, WebP অথবা GIF ছবি আপলোড করা যাবে।'],
+            ]);
+        }
+
         $filename = Str::uuid()->toString().'.'.$ext;
 
         return (string) Storage::disk('public')->putFileAs('media/ads', $file, $filename);

@@ -7,6 +7,7 @@ use App\Models\District;
 use App\Models\Division;
 use App\Services\ArticleService;
 use App\Services\PrayerTimeService;
+use App\Services\SeoSchemaService;
 use App\Support\BanglaHelper;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -22,7 +23,8 @@ class UtilityController extends Controller
 
     public function __construct(
         private readonly ArticleService $articleService,
-        private readonly PrayerTimeService $prayerTimeService
+        private readonly PrayerTimeService $prayerTimeService,
+        private readonly SeoSchemaService $seoSchemaService
     ) {}
 
     public function countryMap(Request $request): View
@@ -68,14 +70,14 @@ class UtilityController extends Controller
             ];
         }
 
-        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
+        $siteName = $this->seoSchemaService->siteName();
 
         return view('pages.country-map', [
-            'seo' => [
-                'title' => "সারাদেশ — জেলার খবর | {$siteName}",
-                'description' => "বাংলাদেশের ৮ বিভাগ ও ৬৪ জেলার সর্বশেষ সংবাদ ম্যাপ থেকে খুঁজে পড়ুন {$siteName}-এ।",
-                'canonical' => url('/country-map'),
-            ],
+            'seo' => $this->seoSchemaService->forSimplePage(
+                'সারাদেশ — জেলার খবর',
+                "বাংলাদেশের ৮ বিভাগ ও ৬৪ জেলার সর্বশেষ সংবাদ ম্যাপ থেকে খুঁজে পড়ুন {$siteName}-এ।",
+                '/country-map'
+            ),
             'divisions' => $divisions,
             'districts' => $districts,
             'initialSlug' => $selectedDistrict?->slug ?? 'dhaka',
@@ -104,14 +106,12 @@ class UtilityController extends Controller
         $divisionalSlugs = ['dhaka', 'chattogram', 'rajshahi', 'khulna', 'barishal', 'sylhet', 'rangpur', 'mymensingh'];
         $quickDistricts = $districts->whereIn('slug', $divisionalSlugs)->values();
 
-        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
-
         return view('pages.namaz-time', [
-            'seo' => [
-                'title' => "{$district->name_bn} নামাজের সময়সূচি | {$siteName}",
-                'description' => "আজকের ও আগামী ৭ দিনের {$district->name_bn} জেলার নামাজের সময়সূচি এবং লাইভ কাউন্টডাউন।",
-                'canonical' => url('/namaz-time'),
-            ],
+            'seo' => $this->seoSchemaService->forSimplePage(
+                "{$district->name_bn} নামাজের সময়সূচি",
+                "আজকের ও আগামী ৭ দিনের {$district->name_bn} জেলার নামাজের সময়সূচি এবং লাইভ কাউন্টডাউন।",
+                '/namaz-time'
+            ),
             'selectedDistrict' => $district,
             'initial' => $initial,
             'weekSchedule' => $weekSchedule,
@@ -151,14 +151,12 @@ class UtilityController extends Controller
         $prev = $firstOfMonth->copy()->subMonth();
         $next = $firstOfMonth->copy()->addMonth();
         $monthTitleBn = self::BN_MONTHS[$month].' '.BanglaHelper::toBnDigits($year);
-        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
-
         return view('pages.calendar', [
-            'seo' => [
-                'title' => "ক্যালেন্ডার — {$monthTitleBn} | {$siteName}",
-                'description' => "ইংরেজি, বাংলা (বঙ্গাব্দ) ও হিজরি সমন্বিত ক্যালেন্ডার — {$monthTitleBn}।",
-                'canonical' => url('/calendar'),
-            ],
+            'seo' => $this->seoSchemaService->forSimplePage(
+                "ক্যালেন্ডার — {$monthTitleBn}",
+                "ইংরেজি, বাংলা (বঙ্গাব্দ) ও হিজরি সমন্বিত ক্যালেন্ডার — {$monthTitleBn}।",
+                '/calendar'
+            ),
             'monthTitleBn' => $monthTitleBn,
             'leadingBlanks' => $leadingBlanks,
             'days' => $days,
@@ -172,14 +170,12 @@ class UtilityController extends Controller
 
     public function converter(): View
     {
-        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
-
         return view('pages.converter', [
-            'seo' => [
-                'title' => "বাংলা কনভার্টার (ইউনিকোড ↔ বিজয়) | {$siteName}",
-                'description' => 'দ্রুত ও নির্ভুলভাবে ইউনিকোড থেকে বিজয় (ANSI) এবং বিজয় থেকে ইউনিকোড বাংলা লেখা রূপান্তর করুন।',
-                'canonical' => url('/converter'),
-            ],
+            'seo' => $this->seoSchemaService->forSimplePage(
+                'বাংলা কনভার্টার (ইউনিকোড ↔ বিজয়)',
+                'দ্রুত ও নির্ভুলভাবে ইউনিকোড থেকে বিজয় (ANSI) এবং বিজয় থেকে ইউনিকোড বাংলা লেখা রূপান্তর করুন।',
+                '/converter'
+            ),
         ]);
     }
 }

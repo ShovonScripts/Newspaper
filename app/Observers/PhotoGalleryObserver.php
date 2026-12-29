@@ -11,10 +11,14 @@ class PhotoGalleryObserver
     public function saved(PhotoGallery $gallery): void
     {
         Cache::forget(CacheKeys::HOME_PAYLOAD);
+        Cache::forget(CacheKeys::FEED_SITEMAP);
+        Cache::forget(CacheKeys::FEED_SITEMAP_IMAGES);
     }
 
     public function deleted(PhotoGallery $gallery): void
     {
         Cache::forget(CacheKeys::HOME_PAYLOAD);
+        Cache::forget(CacheKeys::FEED_SITEMAP);
+        Cache::forget(CacheKeys::FEED_SITEMAP_IMAGES);
     }
 }
