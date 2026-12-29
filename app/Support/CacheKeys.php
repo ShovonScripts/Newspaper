@@ -17,6 +17,7 @@ final class CacheKeys
     public const BREAKING_LATEST = 'breaking:latest:v1';
     public const WIDGET_LATEST = 'widget:latest:v1';
     public const ADS_ACTIVE = 'ads:active:v1';
+    public const POLL_ACTIVE = 'poll:active:v1';
     public const FEED_RSS = 'feed:rss:v1';
     public const FEED_SITEMAP_NEWS = 'feed:sitemap:news:v1';
 
@@ -45,5 +46,10 @@ final class CacheKeys
     public static function viewDedup(int $articleId, string $ip): string
     {
         return 'viewed:'.$articleId.':'.hash('sha256', $ip);
+    }
+
+    public static function galleryViewDedup(int $galleryId, string $ip): string
+    {
+        return 'gallery_viewed:'.$galleryId.':'.hash('sha256', $ip);
     }
 }

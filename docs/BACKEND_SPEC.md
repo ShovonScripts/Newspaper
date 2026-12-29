@@ -18,6 +18,9 @@ This document specifies all Laravel routes, JSON API v1 contracts, service layer
 | `GET` | `/country-map` | `Public\UtilityController@countryMap` | Passes 8 divisions & 64 districts JSON |
 | `GET` | `/namaz-time` | `Public\UtilityController@namazTime` | Default district `dhaka` or `?district=` |
 | `GET` | `/calendar` | `Public\UtilityController@calendar` | Gregorian + Bongabdo + Hijri month grid |
+| `GET` | `/photo` | `Public\PhotoGalleryController@index` | Paginated `ছবিঘর` albums (`?category=`) |
+| `GET` | `/photo/{id}` | `Public\PhotoGalleryController@show` | Album detail + `PhotoLightbox` + deduped view hit |
+| `GET` | `/poll` | `Public\PollController@index` | Active & closed `অনলাইন জরিপ` archive |
 | `GET` | `/archive` | `Public\ArchiveController@index` | Filter by `?date=YYYY-MM-DD&category=` |
 | `GET` | `/converter` | `Public\UtilityController@converter` | Client-side Bijoy ANSI ↔ Unicode page |
 | `GET` | `/search` | `Public\SearchController@index` | `?q=...`, FULLTEXT + `LIKE` fallback |
@@ -47,6 +50,7 @@ This document specifies all Laravel routes, JSON API v1 contracts, service layer
 | `GET` | `/api/v1/districts/{slug}/news` | `Api\V1\DistrictApiController@news` | `60,1` |
 | `GET` | `/api/v1/prayer-times` | `Api\V1\PrayerApiController@show` | `60,1` |
 | `POST` | `/api/v1/articles/{id}/view` | `Api\V1\ViewTrackingController@store` | `10,1` |
+| `POST` | `/api/v1/polls/{poll}/vote` | `Api\V1\PollApiController@vote` | `15,1` |
 
 ---
 
@@ -71,6 +75,8 @@ Authenticated routes (`middleware: ['auth', 'active_user']`):
 - `resource /admin/tags` + `POST /admin/tags/{tag}/toggle-trending` (`editor+`)
 - `GET/POST/PUT/DELETE /admin/media` → `Admin\MediaController` (JSON support + metadata edit)
 - `resource /admin/videos` + `POST /admin/videos/{video}/toggle` (`editor+`)
+- `resource /admin/galleries` + `POST /admin/galleries/{gallery}/toggle` (`editor+`)
+- `resource /admin/polls` + `POST /admin/polls/{poll}/toggle` (`editor+`)
 - `resource /admin/ads` + `POST /admin/ads/{ad}/toggle` (`super_admin` only for `type=script`)
 - `resource /admin/pages` + `POST /admin/pages/{page}/toggle` (`editor+`)
 - `resource /admin/users` + `POST /admin/users/{user}/toggle` (`super_admin` only)

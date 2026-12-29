@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
             AdSlotSeeder::class,
             SiteSettingSeeder::class,
             DemoContentSeeder::class,
+            GalleryPollSeeder::class,
         ]);
     }
 }

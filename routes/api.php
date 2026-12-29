@@ -2,9 +2,11 @@
 
 use App\Http\Controllers\Api\V1\DistrictApiController;
 use App\Http\Controllers\Api\V1\NewsApiController;
+use App\Http\Controllers\Api\V1\PollApiController;
 use App\Http\Controllers\Api\V1\PrayerApiController;
 use App\Http\Controllers\Api\V1\SearchApiController;
 use App\Http\Controllers\Api\V1\ViewTrackingController;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function (): void {
@@ -26,4 +28,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         ->whereNumber('id')
         ->middleware('throttle:10,1')
         ->name('articles.view');
+
+    Route::post('/polls/{poll}/vote', [PollApiController::class, 'vote'])
+        ->whereNumber('poll')
+        ->middleware([EncryptCookies::class, 'throttle:15,1'])
+        ->name('polls.vote');
 });

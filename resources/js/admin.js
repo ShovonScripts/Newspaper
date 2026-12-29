@@ -6,6 +6,7 @@ const adminIslandRegistry = {
     MediaLibraryModal: () => import('./admin/MediaLibraryModal.vue'),
     LeadOrderManager: () => import('./admin/LeadOrderManager.vue'),
     BreakingSpecialManager: () => import('./admin/BreakingSpecialManager.vue'),
+    GalleryManager: () => import('./admin/GalleryManager.vue'),
     TagSelector: () => import('./admin/TagSelector.vue'),
 };
 

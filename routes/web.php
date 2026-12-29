@@ -8,6 +8,8 @@ use App\Http\Controllers\Public\FeedController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\ImageController;
 use App\Http\Controllers\Public\PageController;
+use App\Http\Controllers\Public\PhotoGalleryController;
+use App\Http\Controllers\Public\PollController;
 use App\Http\Controllers\Public\SearchController;
 use App\Http\Controllers\Public\TopicController;
 use App\Http\Controllers\Public\UtilityController;
@@ -24,6 +26,11 @@ Route::get('/country-map', [UtilityController::class, 'countryMap'])->name('util
 Route::get('/namaz-time', [UtilityController::class, 'namazTime'])->name('utility.namaz-time');
 Route::get('/calendar', [UtilityController::class, 'calendar'])->name('utility.calendar');
 Route::get('/converter', [UtilityController::class, 'converter'])->name('utility.converter');
+Route::get('/photo', [PhotoGalleryController::class, 'index'])->name('photo.index');
+Route::get('/photo/{id}', [PhotoGalleryController::class, 'show'])
+    ->whereNumber('id')
+    ->name('photo.show');
+Route::get('/poll', [PollController::class, 'index'])->name('poll.index');
 Route::get('/search', [SearchController::class, 'index'])->name('search');
 Route::get('/archive', [ArchiveController::class, 'index'])->name('archive');
 Route::get('/topic/{slug}', [TopicController::class, 'show'])->name('topic.show');

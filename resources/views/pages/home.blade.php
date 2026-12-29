@@ -24,6 +24,10 @@
             @include('components.home.multimedia-prayer-band')
         @endif
 
+        @if ($idx === 4)
+            @include('components.home.gallery-poll-band')
+        @endif
+
         @if ($idx === 5)
             @include('components.ad-slot', ['slotKey' => 'home_mid_2'])
         @endif
@@ -31,5 +35,9 @@
 
     @if (count($categoryBlocks) <= 2 && ($videos->isNotEmpty() || $prayerTimes))
         @include('components.home.multimedia-prayer-band')
+    @endif
+
+    @if (count($categoryBlocks) <= 4 && (($galleries ?? collect())->isNotEmpty() || ! empty($activePoll)))
+        @include('components.home.gallery-poll-band')
     @endif
 @endsection

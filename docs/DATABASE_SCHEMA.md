@@ -284,6 +284,87 @@ Editorial & system audit trail displayed to `super_admin` at `/admin/activity-lo
 | `meta` | `JSON` | NULL | Optional structured metadata |
 | `created_at` | `TIMESTAMP` | NULL | Indexed |
 
+---
+
+### 2.15 `photo_galleries`
+Photo album headers for `ছবিঘর` (`/photo`, `/photo/{id}`, `/admin/galleries`).
+
+| Column | Type | Null / Default | Notes / Index |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT UNSIGNED` | PK, AI | |
+| `title` | `VARCHAR(250)` | NOT NULL | Bangla album headline |
+| `slug` | `VARCHAR(260)` | NOT NULL, UNIQUE | URL-safe unique slug |
+| `description` | `TEXT` | NULL | Album intro |
+| `category_id` | `BIGINT UNSIGNED` | NULL, FK → `categories.id` (`SET NULL`) | |
+| `cover_media_id` | `BIGINT UNSIGNED` | NULL, FK → `media.id` (`SET NULL`) | Auto-defaults to first item |
+| `photographer_name` | `VARCHAR(120)` | NULL | |
+| `author_id` | `BIGINT UNSIGNED` | NULL, FK → `users.id` (`SET NULL`) | |
+| `status` | `ENUM('draft','published')` | NOT NULL DEFAULT `'draft'` | Indexed with `published_at` |
+| `is_featured` | `TINYINT(1)` | NOT NULL DEFAULT `0` | Indexed with `status` |
+| `published_at` | `TIMESTAMP` | NULL | UTC |
+| `view_count` | `BIGINT UNSIGNED` | NOT NULL DEFAULT `0` | Deduped Query Builder increment |
+| `created_at` / `updated_at` | `TIMESTAMP` | NULL | |
+
+---
+
+### 2.16 `photo_gallery_items`
+Ordered photos inside each `photo_galleries` album.
+
+| Column | Type | Null / Default | Notes / Index |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT UNSIGNED` | PK, AI | |
+| `photo_gallery_id` | `BIGINT UNSIGNED` | NOT NULL, FK → `photo_galleries.id` (`CASCADE`) | Indexed with `sort_order` |
+| `media_id` | `BIGINT UNSIGNED` | NOT NULL, FK → `media.id` (`CASCADE`) | |
+| `caption` | `VARCHAR(500)` | NULL | |
+| `credit` | `VARCHAR(120)` | NULL | |
+| `sort_order` | `SMALLINT UNSIGNED` | NOT NULL DEFAULT `0` | |
+| `created_at` / `updated_at` | `TIMESTAMP` | NULL | |
+
+---
+
+### 2.17 `polls`
+Reader opinion polls (`অনলাইন জরিপ`, `/poll`, `/admin/polls`).
+
+| Column | Type | Null / Default | Notes / Index |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT UNSIGNED` | PK, AI | |
+| `question` | `VARCHAR(400)` | NOT NULL | Poll question |
+| `description` | `VARCHAR(500)` | NULL | Optional context |
+| `image_media_id` | `BIGINT UNSIGNED` | NULL, FK → `media.id` (`SET NULL`) | Optional banner |
+| `is_active` | `TINYINT(1)` | NOT NULL DEFAULT `1` | Indexed with `is_featured` |
+| `is_featured` | `TINYINT(1)` | NOT NULL DEFAULT `0` | Homepage featured poll |
+| `ends_at` | `TIMESTAMP` | NULL | UTC deadline; indexed |
+| `total_votes` | `BIGINT UNSIGNED` | NOT NULL DEFAULT `0` | Atomic increment on vote |
+| `created_by` | `BIGINT UNSIGNED` | NULL, FK → `users.id` (`SET NULL`) | |
+| `created_at` / `updated_at` | `TIMESTAMP` | NULL | |
+
+---
+
+### 2.18 `poll_options`
+Choices (2–6) belonging to a poll.
+
+| Column | Type | Null / Default | Notes / Index |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT UNSIGNED` | PK, AI | |
+| `poll_id` | `BIGINT UNSIGNED` | NOT NULL, FK → `polls.id` (`CASCADE`) | Indexed with `sort_order` |
+| `label_bn` | `VARCHAR(160)` | NOT NULL | Option label |
+| `sort_order` | `SMALLINT UNSIGNED` | NOT NULL DEFAULT `0` | |
+| `votes_count` | `BIGINT UNSIGNED` | NOT NULL DEFAULT `0` | Preserved on edit |
+| `created_at` / `updated_at` | `TIMESTAMP` | NULL | |
+
+---
+
+### 2.19 `poll_votes`
+Hashed duplicate-vote prevention log (`UNIQUE(poll_id, voter_hash)`).
+
+| Column | Type | Null / Default | Notes / Index |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT UNSIGNED` | PK, AI | |
+| `poll_id` | `BIGINT UNSIGNED` | NOT NULL, FK → `polls.id` (`CASCADE`) | |
+| `poll_option_id` | `BIGINT UNSIGNED` | NOT NULL, FK → `poll_options.id` (`CASCADE`) | |
+| `voter_hash` | `CHAR(64)` | NOT NULL | SHA-256 of IP + UA + `app.key` |
+| `created_at` | `TIMESTAMP` | NULL | UTC |
+
 *(Plus Laravel's standard `sessions`, `cache`, `cache_locks`, `password_reset_tokens`, and `failed_jobs` tables created by framework defaults when using `database` session/cache drivers.)*
 
 ---

@@ -55,6 +55,8 @@
                         @endforeach
                     </div>
                     <div class="mt-3 pt-3 border-t border-line flex flex-wrap gap-2 text-xs">
+                        <a href="/photo" class="px-2.5 py-1 rounded-full bg-muted hover:bg-crimson hover:text-white transition-colors">ছবিঘর</a>
+                        <a href="/poll" class="px-2.5 py-1 rounded-full bg-muted hover:bg-crimson hover:text-white transition-colors">অনলাইন জরিপ</a>
                         <a href="/calendar" class="px-2.5 py-1 rounded-full bg-muted hover:bg-crimson hover:text-white transition-colors">ক্যালেন্ডার</a>
                         <a href="/archive" class="px-2.5 py-1 rounded-full bg-muted hover:bg-crimson hover:text-white transition-colors">আর্কাইভ</a>
                         <a href="/converter" class="px-2.5 py-1 rounded-full bg-muted hover:bg-crimson hover:text-white transition-colors">কনভার্টার</a>

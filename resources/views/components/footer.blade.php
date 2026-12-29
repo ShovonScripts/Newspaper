@@ -58,6 +58,8 @@
             <div>
                 <h3 class="text-base font-bold text-ink mb-3 pb-1 border-b border-line inline-block">দরকারি লিংক</h3>
                 <ul class="space-y-1.5 text-sm text-ink-secondary">
+                    <li><a href="/photo" class="hover:text-crimson transition-colors">ছবিঘর (ফটো গ্যালারি)</a></li>
+                    <li><a href="/poll" class="hover:text-crimson transition-colors">অনলাইন জরিপ</a></li>
                     @foreach (($footerPages ?? collect()) as $page)
                         <li>
                             <a href="/page/{{ $page->slug }}" class="hover:text-crimson transition-colors">{{ $page->title_bn }}</a>

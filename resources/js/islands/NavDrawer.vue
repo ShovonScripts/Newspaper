@@ -107,6 +107,8 @@ onBeforeUnmount(() => {
                     <!-- Quick utility actions -->
                     <div class="grid grid-cols-2 gap-2 text-xs font-medium">
                         <a href="/latest-news" class="px-3 py-2 rounded bg-muted hover:bg-crimson hover:text-white text-center transition-colors">সর্বশেষ খবর</a>
+                        <a href="/photo" class="px-3 py-2 rounded bg-muted hover:bg-crimson hover:text-white text-center transition-colors">ছবিঘর</a>
+                        <a href="/poll" class="px-3 py-2 rounded bg-muted hover:bg-crimson hover:text-white text-center transition-colors">অনলাইন জরিপ</a>
                         <a href="/country-map" class="px-3 py-2 rounded bg-muted hover:bg-crimson hover:text-white text-center transition-colors">জেলার খবর</a>
                         <a href="/namaz-time" class="px-3 py-2 rounded bg-muted hover:bg-crimson hover:text-white text-center transition-colors">নামাজের সময়</a>
                         <a href="/calendar" class="px-3 py-2 rounded bg-muted hover:bg-crimson hover:text-white text-center transition-colors">ক্যালেন্ডার</a>

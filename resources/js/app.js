@@ -16,6 +16,8 @@ const islandRegistry = {
     ArticleToolbar: () => import('./islands/ArticleToolbar.vue'),
     BangladeshMap: () => import('./islands/BangladeshMap.vue'),
     BanglaConverter: () => import('./islands/BanglaConverter.vue'),
+    PhotoLightbox: () => import('./islands/PhotoLightbox.vue'),
+    PollWidget: () => import('./islands/PollWidget.vue'),
     BackToTop: () => import('./islands/BackToTop.vue'),
 };
 

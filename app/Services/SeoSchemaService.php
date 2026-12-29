@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Article;
 use App\Models\Category;
+use App\Models\PhotoGallery;
 
 class SeoSchemaService
 {
@@ -181,6 +182,118 @@ class SeoSchemaService
                     '@context' => 'https://schema.org',
                     '@type' => 'BreadcrumbList',
                     'itemListElement' => $breadcrumbs,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function forGallery(PhotoGallery $gallery): array
+    {
+        $gallery->loadMissing(['category', 'coverMedia', 'items.media']);
+        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
+        $siteUrl = rtrim(url('/'), '/');
+        $canonical = url($gallery->url);
+        $description = $gallery->description
+            ? mb_substr(strip_tags($gallery->description), 0, 160)
+            : "{$gallery->title} — {$siteName} ছবিঘরে দেখুন।";
+        $coverPath = $gallery->cover_path;
+        $ogImage = $coverPath
+            ? url('/img/resize/hero_xl/'.ltrim($coverPath, '/'))
+            : url('/images/placeholder-16x9.jpg');
+
+        $images = $gallery->items->map(fn ($item): array => [
+            '@type' => 'ImageObject',
+            'contentUrl' => $item->media?->path ? url('/img/resize/hero_xl/'.ltrim($item->media->path, '/')) : $ogImage,
+            'caption' => $item->caption ?: $gallery->title,
+        ])->values()->all();
+
+        $breadcrumbs = [
+            ['@type' => 'ListItem', 'position' => 1, 'name' => $siteName, 'item' => $siteUrl.'/'],
+            ['@type' => 'ListItem', 'position' => 2, 'name' => 'ছবিঘর', 'item' => url('/photo')],
+            ['@type' => 'ListItem', 'position' => 3, 'name' => $gallery->title, 'item' => $canonical],
+        ];
+
+        return [
+            'title' => "{$gallery->title} | ছবিঘর | {$siteName}",
+            'description' => $description,
+            'canonical' => $canonical,
+            'og' => [
+                'type' => 'article',
+                'locale' => (string) config('news.brand.locale', 'bn_BD'),
+                'site_name' => $siteName,
+                'title' => $gallery->title,
+                'description' => $description,
+                'url' => $canonical,
+                'image' => $ogImage,
+                'image_width' => 1200,
+                'image_height' => 625,
+            ],
+            'twitter' => [
+                'card' => 'summary_large_image',
+                'title' => $gallery->title,
+                'description' => $description,
+                'image' => $ogImage,
+            ],
+            'json_ld' => [
+                [
+                    '@context' => 'https://schema.org',
+                    '@type' => 'ImageGallery',
+                    'name' => $gallery->title,
+                    'description' => $description,
+                    'url' => $canonical,
+                    'datePublished' => ($gallery->published_at ?? $gallery->created_at ?? now())->utc()->toIso8601ZuluString(),
+                    'image' => $images ?: [$ogImage],
+                ],
+                [
+                    '@context' => 'https://schema.org',
+                    '@type' => 'BreadcrumbList',
+                    'itemListElement' => $breadcrumbs,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function forSimplePage(string $title, string $description, string $path): array
+    {
+        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
+        $siteUrl = rtrim(url('/'), '/');
+        $canonical = $siteUrl.'/'.ltrim($path, '/');
+
+        return [
+            'title' => "{$title} | {$siteName}",
+            'description' => $description,
+            'canonical' => $canonical,
+            'og' => [
+                'type' => 'website',
+                'locale' => (string) config('news.brand.locale', 'bn_BD'),
+                'site_name' => $siteName,
+                'title' => $title,
+                'description' => $description,
+                'url' => $canonical,
+                'image' => url('/images/placeholder-16x9.jpg'),
+                'image_width' => 1200,
+                'image_height' => 625,
+            ],
+            'twitter' => [
+                'card' => 'summary_large_image',
+                'title' => $title,
+                'description' => $description,
+                'image' => url('/images/placeholder-16x9.jpg'),
+            ],
+            'json_ld' => [
+                [
+                    '@context' => 'https://schema.org',
+                    '@type' => 'BreadcrumbList',
+                    'itemListElement' => [
+                        ['@type' => 'ListItem', 'position' => 1, 'name' => $siteName, 'item' => $siteUrl.'/'],
+                        ['@type' => 'ListItem', 'position' => 2, 'name' => $title, 'item' => $canonical],
+                    ],
                 ],
             ],
         ];

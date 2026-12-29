@@ -9,6 +9,8 @@ use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\PhotoGalleryController;
+use App\Http\Controllers\Admin\PollController;
 use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\SystemToolsController;
@@ -81,6 +83,12 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
 
             Route::post('/videos/{video}/toggle', [VideoController::class, 'toggle'])->name('videos.toggle');
             Route::resource('videos', VideoController::class)->except(['show']);
+
+            Route::post('/galleries/{gallery}/toggle', [PhotoGalleryController::class, 'toggle'])->name('galleries.toggle');
+            Route::resource('galleries', PhotoGalleryController::class)->except(['show']);
+
+            Route::post('/polls/{poll}/toggle', [PollController::class, 'toggle'])->name('polls.toggle');
+            Route::resource('polls', PollController::class)->except(['show']);
 
             Route::post('/ads/{ad}/toggle', [AdSlotController::class, 'toggle'])->name('ads.toggle');
             Route::resource('ads', AdSlotController::class)->except(['show']);

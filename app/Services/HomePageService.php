@@ -5,12 +5,15 @@ namespace App\Services;
 use App\Models\AdSlot;
 use App\Models\Article;
 use App\Models\Category;
+use App\Models\PhotoGallery;
+use App\Models\Poll;
 use App\Models\SiteSetting;
 use App\Models\Tag;
 use App\Models\Video;
 use App\Support\CacheKeys;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 
 class HomePageService
 {
@@ -146,6 +149,17 @@ class HomePageService
                     ->limit(6)
                     ->get();
 
+                $galleries = Schema::hasTable('photo_galleries')
+                    ? PhotoGallery::query()
+                        ->published()
+                        ->with(['coverMedia', 'category', 'items.media'])
+                        ->withCount('items')
+                        ->orderByDesc('is_featured')
+                        ->orderByDesc('published_at')
+                        ->limit(5)
+                        ->get()
+                    : collect();
+
                 $settings = $this->getSettings();
 
                 return [
@@ -154,9 +168,33 @@ class HomePageService
                     'special_articles' => $specialArticles,
                     'category_blocks' => $categoryBlocks,
                     'videos' => $videos,
+                    'galleries' => $galleries,
                     'latest' => $this->articleService->getLatest(5),
                     'popular' => $this->articleService->getPopular('24h', 5),
                 ];
+            }
+        );
+    }
+
+    public function getFeaturedPoll(): ?Poll
+    {
+        if (! Schema::hasTable('polls')) {
+            return null;
+        }
+
+        return Cache::remember(
+            CacheKeys::POLL_ACTIVE,
+            now()->addSeconds(60),
+            function (): ?Poll {
+                $now = now('UTC');
+
+                return Poll::query()
+                    ->active()
+                    ->with(['options', 'imageMedia'])
+                    ->orderByRaw('CASE WHEN ends_at IS NULL OR ends_at > ? THEN 0 ELSE 1 END', [$now])
+                    ->orderByDesc('is_featured')
+                    ->orderByDesc('id')
+                    ->first();
             }
         );
     }

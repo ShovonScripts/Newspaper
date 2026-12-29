@@ -9,6 +9,7 @@ use App\Services\HomePageService;
 use App\Services\PrayerTimeService;
 use App\Services\SeoSchemaService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
@@ -21,7 +22,7 @@ class HomeController extends Controller
         private readonly PrayerTimeService $prayerTimeService
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
         $seo = $this->seoSchemaService->forHome();
 
@@ -39,6 +40,8 @@ class HomeController extends Controller
                 'specialArticles' => collect(),
                 'categoryBlocks' => [],
                 'videos' => collect(),
+                'galleries' => collect(),
+                'activePoll' => null,
                 'latestSummaries' => [],
                 'popularSummaries' => [],
                 'prayerTimes' => null,
@@ -46,6 +49,13 @@ class HomeController extends Controller
         }
 
         $payload = $this->homePageService->getPayload();
+        $featuredPoll = $this->homePageService->getFeaturedPoll();
+        $activePoll = null;
+        if ($featuredPoll) {
+            $cookieVal = $request->cookie("bm_poll_{$featuredPoll->id}");
+            $votedOptionId = is_numeric($cookieVal) ? (int) $cookieVal : null;
+            $activePoll = $featuredPoll->toPublicPayload($votedOptionId);
+        }
 
         $dhaka = Schema::hasTable('districts')
             ? District::query()->where('slug', config('news.prayer.default_district', 'dhaka'))->first()
@@ -74,6 +84,8 @@ class HomeController extends Controller
             'specialArticles' => $payload['special_articles'],
             'categoryBlocks' => $payload['category_blocks'],
             'videos' => $payload['videos'],
+            'galleries' => $payload['galleries'] ?? collect(),
+            'activePoll' => $activePoll,
             'latestSummaries' => $latestSummaries,
             'popularSummaries' => $popularSummaries,
             'prayerTimes' => $prayerTimes,

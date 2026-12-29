@@ -71,6 +71,12 @@
                     <a href="{{ route('admin.videos.index') }}" class="block px-3 py-2 rounded {{ request()->routeIs('admin.videos.*') ? 'bg-crimson text-white font-semibold' : 'text-white/80 hover:bg-white/10' }}">
                         মাল্টিমিডিয়া ভিডিও
                     </a>
+                    <a href="{{ route('admin.galleries.index') }}" class="block px-3 py-2 rounded {{ request()->routeIs('admin.galleries.*') ? 'bg-crimson text-white font-semibold' : 'text-white/80 hover:bg-white/10' }}">
+                        ছবিঘর (ফটো গ্যালারি)
+                    </a>
+                    <a href="{{ route('admin.polls.index') }}" class="block px-3 py-2 rounded {{ request()->routeIs('admin.polls.*') ? 'bg-crimson text-white font-semibold' : 'text-white/80 hover:bg-white/10' }}">
+                        অনলাইন জরিপ
+                    </a>
                     <a href="{{ route('admin.ads.index') }}" class="block px-3 py-2 rounded {{ request()->routeIs('admin.ads.*') ? 'bg-crimson text-white font-semibold' : 'text-white/80 hover:bg-white/10' }}">
                         বিজ্ঞাপন স্লট
                     </a>

@@ -22,6 +22,7 @@ class CacheController extends Controller
             CacheKeys::widgetPopular('24h'),
             CacheKeys::widgetPopular('7d'),
             CacheKeys::ADS_ACTIVE,
+            CacheKeys::POLL_ACTIVE,
             CacheKeys::FEED_RSS,
             CacheKeys::FEED_SITEMAP_NEWS,
         ] as $key) {
