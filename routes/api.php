@@ -1,0 +1,29 @@
+<?php
+
+use App\Http\Controllers\Api\V1\DistrictApiController;
+use App\Http\Controllers\Api\V1\NewsApiController;
+use App\Http\Controllers\Api\V1\PrayerApiController;
+use App\Http\Controllers\Api\V1\SearchApiController;
+use App\Http\Controllers\Api\V1\ViewTrackingController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('v1')->name('api.v1.')->group(function (): void {
+    Route::middleware('throttle:60,1')->group(function (): void {
+        Route::get('/news/breaking', [NewsApiController::class, 'breaking'])->name('news.breaking');
+        Route::get('/news/latest', [NewsApiController::class, 'latest'])->name('news.latest');
+        Route::get('/news/popular', [NewsApiController::class, 'popular'])->name('news.popular');
+        Route::get('/districts/{slug}/news', [DistrictApiController::class, 'news'])
+            ->where('slug', '[a-z0-9-]+')
+            ->name('districts.news');
+        Route::get('/prayer-times', [PrayerApiController::class, 'show'])->name('prayer-times');
+    });
+
+    Route::get('/search/suggest', [SearchApiController::class, 'suggest'])
+        ->middleware('throttle:30,1')
+        ->name('search.suggest');
+
+    Route::post('/articles/{id}/view', [ViewTrackingController::class, 'store'])
+        ->whereNumber('id')
+        ->middleware('throttle:10,1')
+        ->name('articles.view');
+});

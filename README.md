@@ -28,8 +28,8 @@ Start with **[AGENTS.md](AGENTS.md)** if you are an AI coding agent or new contr
 
 ## Current Status
 
-**Phase:** Phase 1 Complete (Laravel 12.78.0, Vue 3, Tailwind CSS v4, Vite, `intervention/image` v3, `htmlpurifier`, MariaDB `newspaper_db` with all 13 domain tables + `ft_articles_search` FULLTEXT index, 12 Eloquent models, and 7 Bangla demo seeders verified).
-Next step: execute **[Phase 2 in docs/ROADMAP.md](docs/ROADMAP.md#phase-2-backend-core-services-image-pipeline-seo--public-apis)** to build backend core services, PHP GD image/OG pipeline, SEO schema service, observers, and `/api/v1/*` endpoints.
+**Phase:** Phase 2 Complete (Support utilities, 6 domain services including PHP GD WebP/OG banner pipeline, solar prayer-time calculator, SEO JSON-LD schema & XML feeds, 6 cache-invalidating observers, security/RBAC middleware, minute scheduler, and all 7 `/api/v1/*` JSON endpoints verified with 18 passing tests / 156 assertions).
+Next step: execute **[Phase 3 in docs/ROADMAP.md](docs/ROADMAP.md#phase-3-public-frontend--design-system-layout-homepage--core-vue-islands)** to build the Blade SSR design system, master layout, Dhaka Mail–inspired homepage, and core Vue 3 interactive islands.
 
 ## Quick Start (After Phase 0 Bootstrap)
 

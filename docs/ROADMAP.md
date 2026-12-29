@@ -50,7 +50,7 @@ Read [AGENTS.md](../AGENTS.md) and the linked specs before starting any phase. U
 ---
 
 ## Phase 2: Backend Core Services, Image Pipeline, SEO & Public APIs
-- **Status:** `[ ] Not Started`
+- **Status:** `[x] Done`
 - **Prerequisites:** Phase 1.
 - **Specs:** [BACKEND_SPEC.md](BACKEND_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md)
 - **Parallelizable Tracks:**
