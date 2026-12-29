@@ -52,7 +52,7 @@ const historyIdx = ref(0);
 let historyTimer = null;
 
 // Popovers & Modals
-const openMenu = ref(''); // textColor | bgColor | table | blocks | shortcuts
+const openMenu = ref(''); // textColor | bgColor | table | blocks | templates | shortcuts
 const showMediaModal = ref(false);
 const showLinkModal = ref(false);
 const showVideoModal = ref(false);
@@ -60,6 +60,35 @@ const showCodeBlockModal = ref(false);
 const showCodeStudioModal = ref(false);
 const showRelatedPicker = ref(false);
 const showImageUrlModal = ref(false);
+
+// Newsroom power tools: Find & Replace, Slash Command, Direct Drop/Paste Image Upload
+const showFindReplace = ref(false);
+const findText = ref('');
+const replaceText = ref('');
+const findFeedback = ref('');
+const isInlineUploading = ref(false);
+const inlineUploadNotice = ref('');
+const isEditorDragOver = ref(false);
+const showSlashMenu = ref(false);
+const slashSelectedIdx = ref(0);
+
+const SLASH_COMMANDS = [
+    { id: 'h2', icon: 'H2', label: 'মূল উপ-শিরোনাম (H2)', hint: 'সেকশন হেডিং' },
+    { id: 'h3', icon: 'H3', label: 'ছোট উপ-শিরোনাম (H3)', hint: 'সাব-হেডিং' },
+    { id: 'quote', icon: '❝', label: 'বিশেষ উদ্ধৃতি কার্ড', hint: 'বক্তার উদ্ধৃতি' },
+    { id: 'info', icon: '📘', label: 'তথ্য নোট বক্স', hint: 'প্রাসঙ্গিক তথ্য' },
+    { id: 'warning', icon: '⚠️', label: 'সতর্কতা বক্স', hint: 'দৃষ্টি আকর্ষণ' },
+    { id: 'accordion', icon: '▸', label: 'প্রশ্নোত্তর (FAQ Schema)', hint: 'Google FAQ রিচ রেজাল্ট' },
+    { id: 'table', icon: '⊞', label: 'তথ্য টেবিল (৩×৩)', hint: 'পরিসংখ্যান ছক' },
+    { id: 'media', icon: '🖼', label: 'মিডিয়া থেকে ছবি', hint: 'লাইব্রেরি বা আপলোড' },
+    { id: 'related', icon: '🔗', label: 'আরও পড়ুন বক্স', hint: 'অভ্যন্তরীণ লিংক (SEO)' },
+    { id: 'video', icon: '▶', label: 'YouTube / Vimeo ভিডিও', hint: 'ভিডিও এমবেড' },
+    { id: 'code', icon: '</>', label: 'সিনট্যাক্স কোড ব্লক', hint: 'HTML/CSS/JS/PHP' },
+];
+
+function csrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+}
 
 // Link modal state
 const linkUrl = ref('https://');
@@ -513,9 +542,204 @@ function openMediaPicker() {
 function onSelectMedia(media) {
     const src = `/img/resize/lead_lg/${media.path}`;
     const alt = escapeHtml(media.alt_text || media.caption || 'ছবি');
-    const cap = media.caption ? `\n  <figcaption>${escapeHtml(media.caption)}</figcaption>` : '';
-    insertHtmlSnippet(`\n<figure class="bm-figure">\n  <img src="${src}" alt="${alt}" width="640" height="360">${cap}\n</figure>\n<p></p>`);
+    const captionParts = [];
+    if (media.caption) captionParts.push(media.caption);
+    if (media.credit) captionParts.push(`ছবি: ${media.credit}`);
+    const capText = captionParts.join(' — ');
+    const cap = capText ? `\n  <figcaption>${escapeHtml(capText)}</figcaption>` : '';
+
+    let figStyle = '';
+    if (media.align === 'center') figStyle = ' style="max-width: 75%; margin: 1rem auto;"';
+    else if (media.align === 'left') figStyle = ' style="max-width: 48%; float: left; margin: 0 1.25rem 1rem 0;"';
+    else if (media.align === 'right') figStyle = ' style="max-width: 48%; float: right; margin: 0 0 1rem 1.25rem;"';
+
+    insertHtmlSnippet(`\n<figure class="bm-figure"${figStyle}>\n  <img src="${src}" alt="${alt}" width="640" height="360">${cap}\n</figure>\n<p></p>`);
     showMediaModal.value = false;
+}
+
+async function uploadDroppedOrPastedImage(file) {
+    if (!props.allowMedia || !file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        inlineUploadNotice.value = 'শুধুমাত্র JPG, PNG বা WebP ছবি ড্রপ/পেস্ট করা যাবে।';
+        setTimeout(() => { inlineUploadNotice.value = ''; }, 3000);
+        return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+        inlineUploadNotice.value = 'ছবির সাইজ ৫ MB-এর বেশি।';
+        setTimeout(() => { inlineUploadNotice.value = ''; }, 3000);
+        return;
+    }
+
+    saveSelection();
+    isInlineUploading.value = true;
+    inlineUploadNotice.value = 'ছবি আপলোড ও অপ্টিমাইজ হচ্ছে...';
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('folder', 'news');
+
+    try {
+        const res = await fetch('/admin/media', {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': csrfToken(),
+            },
+            body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            inlineUploadNotice.value = data?.errors?.file?.[0] || data?.message || 'ছবি আপলোড ব্যর্থ হয়েছে।';
+            return;
+        }
+        onSelectMedia(data);
+        inlineUploadNotice.value = '✓ ছবি সফলভাবে যুক্ত হয়েছে!';
+    } catch {
+        inlineUploadNotice.value = 'নেটওয়ার্ক ত্রুটি — ছবি আপলোড হয়নি।';
+    } finally {
+        isInlineUploading.value = false;
+        setTimeout(() => { inlineUploadNotice.value = ''; }, 2600);
+    }
+}
+
+function handleVisualPaste(e) {
+    const items = Array.from(e.clipboardData?.items || []);
+    for (const item of items) {
+        if (item.kind === 'file' && item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file && props.allowMedia) {
+                e.preventDefault();
+                uploadDroppedOrPastedImage(file);
+                return;
+            }
+        }
+    }
+}
+
+function handleVisualDrop(e) {
+    isEditorDragOver.value = false;
+    const file = Array.from(e.dataTransfer?.files || []).find((f) => f.type.startsWith('image/'));
+    if (file && props.allowMedia) {
+        e.preventDefault();
+        uploadDroppedOrPastedImage(file);
+    }
+}
+
+// Bangla Journalism Templates
+function insertNewsTemplate(type) {
+    openMenu.value = '';
+    const templates = {
+        breaking: '\n<p><strong>নিজস্ব প্রতিবেদক, ঢাকা:</strong> মূল ঘটনার সংক্ষিপ্ত ও গুরুত্বপূর্ণ তথ্য এখানে প্রথম অনুচ্ছেদে লিখুন।</p>\n<h2>ঘটনার বিস্তারিত</h2>\n<p>কীভাবে এবং কখন ঘটনাটি ঘটেছে তা নির্ভরযোগ্য সূত্রসহ ব্যাখ্যা করুন।</p>\n<blockquote class="bm-callout-quote"><p>“সংশ্লিষ্ট কর্মকর্তার গুরুত্বপূর্ণ বক্তব্য এখানে যুক্ত করুন।”</p><p><strong>— নাম ও পদবি</strong></p></blockquote>\n<h2>পটভূমি ও পরবর্তী পদক্ষেপ</h2>\n<p>প্রাসঙ্গিক পটভূমি ও আগামী করণীয় সংক্ষেপে তুলে ধরুন।</p>\n<p></p>',
+        interview: '\n<p><strong>বিশেষ সাক্ষাৎকার:</strong> অতিথির সংক্ষিপ্ত পরিচিতি এবং কেন এই বিষয়টি এখন গুরুত্বপূর্ণ তা এখানে লিখুন।</p>\n<div class="bm-callout bm-callout-info"><p><strong>একনজরে অতিথি:</strong> নাম, বর্তমান দায়িত্ব ও অভিজ্ঞতার সারসংক্ষেপ।</p></div>\n<h3>প্রশ্ন: সাম্প্রতিক পরিস্থিতি নিয়ে আপনার মূল্যায়ন কী?</h3>\n<p><strong>উত্তর:</strong> অতিথির বিস্তারিত বক্তব্য এখানে লিখুন।</p>\n<h3>প্রশ্ন: সামনে কী ধরনের চ্যালেঞ্জ ও সম্ভাবনা দেখছেন?</h3>\n<p><strong>উত্তর:</strong> ভবিষ্যৎ পরিকল্পনা ও সুপারিশ এখানে যুক্ত করুন।</p>\n<blockquote class="bm-callout-quote"><p>“সাক্ষাৎকারের সবচেয়ে শক্তিশালী উদ্ধৃতি এখানে হাইলাইট করুন।”</p></blockquote>\n<p></p>',
+        analysis: '\n<p>বিশেষ প্রতিবেদনের সূচনা অনুচ্ছেদ — মূল ফোকাস কিওয়ার্ডসহ সমস্যার সারাংশ লিখুন।</p>\n<div class="bm-callout bm-callout-tip"><p><strong>মূল পয়েন্টসমূহ:</strong> ১) প্রথম মূল তথ্য · ২) দ্বিতীয় গুরুত্বপূর্ণ দিক · ৩) পাঠকের জন্য প্রভাব।</p></div>\n<h2>মূল বিশ্লেষণ</h2>\n<p>তথ্য-উপাত্তসহ বিস্তারিত বিশ্লেষণ এখানে উপস্থাপন করুন।</p>\n<table class="bm-table">\n  <thead><tr><th>বিষয়</th><th>পূর্ববর্তী তথ্য</th><th>বর্তমান অবস্থা</th></tr></thead>\n  <tbody><tr><td>তথ্য ১</td><td>—</td><td>—</td></tr><tr><td>তথ্য ২</td><td>—</td><td>—</td></tr></tbody>\n</table>\n<h2>সাধারণ জিজ্ঞাসা (FAQ)</h2>\n<details class="bm-details"><summary>এই বিষয়ের মূল প্রভাব কী?</summary><p>সংক্ষিপ্ত ও স্পষ্ট উত্তর এখানে লিখুন — এটি গুগলে FAQ রিচ স্নিপেট হিসেবে দেখাতে সহায়তা করবে।</p></details>\n<p></p>',
+        live: '\n<div class="bm-callout bm-callout-warning"><p><strong>🔴 লাইভ আপডেট:</strong> সর্বশেষ তথ্য প্রতি মুহূর্তে এখানে হালনাগাদ করা হচ্ছে।</p></div>\n<h3>সর্বশেষ আপডেট (সময়)</h3>\n<p>নতুন প্রাপ্ত তথ্য ও ঘটনাস্থলের বিবরণ এখানে লিখুন।</p>\n<h3>পূর্ববর্তী আপডেট (সময়)</h3>\n<p>আগের গুরুত্বপূর্ণ অগ্রগতি এখানে যুক্ত করুন।</p>\n<p></p>',
+    };
+    if (templates[type]) {
+        insertHtmlSnippet(templates[type]);
+    }
+}
+
+// Slash-command execution
+function executeSlashCommand(cmd) {
+    showSlashMenu.value = false;
+    // Remove trailing "/" just typed in visual canvas
+    if (isVisualActive() && editorRef.value) {
+        restoreSelection();
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+            const range = sel.getRangeAt(0);
+            if (range.startContainer.nodeType === Node.TEXT_NODE) {
+                const txt = range.startContainer.textContent || '';
+                if (range.startOffset > 0 && txt[range.startOffset - 1] === '/') {
+                    range.setStart(range.startContainer, range.startOffset - 1);
+                    range.deleteContents();
+                    saveSelection();
+                }
+            }
+        }
+    }
+
+    switch (cmd.id) {
+        case 'h2': applyBlockFormat('h2'); break;
+        case 'h3': applyBlockFormat('h3'); break;
+        case 'quote': insertEditorialBlock('quote'); break;
+        case 'info': insertEditorialBlock('info'); break;
+        case 'warning': insertEditorialBlock('warning'); break;
+        case 'accordion': insertEditorialBlock('accordion'); break;
+        case 'table': insertTable(3, 3); break;
+        case 'media': openMediaPicker(); break;
+        case 'related':
+            saveSelection();
+            showRelatedPicker.value = true;
+            searchInlineArticles();
+            break;
+        case 'video': openVideoDialog(); break;
+        case 'code': openCodeBlockDialog(); break;
+    }
+}
+
+// Find & Replace
+const findMatchCount = computed(() => {
+    const q = findText.value;
+    if (!q) return 0;
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const source = isVisualActive() ? (editorRef.value?.innerText || content.value) : content.value;
+    return (source.match(new RegExp(escaped, 'gi')) || []).length;
+});
+
+function runFindReplace(replaceAll = false) {
+    const q = findText.value;
+    if (!q) return;
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(escaped, replaceAll ? 'gi' : 'i');
+
+    if (isVisualActive() && editorRef.value) {
+        let replaced = 0;
+        const walker = document.createTreeWalker(editorRef.value, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        for (const node of nodes) {
+            if (!node.nodeValue || !regex.test(node.nodeValue)) continue;
+            node.nodeValue = node.nodeValue.replace(regex, () => {
+                replaced++;
+                return replaceText.value;
+            });
+            if (!replaceAll && replaced > 0) break;
+        }
+        if (replaced > 0) {
+            setContent(editorRef.value.innerHTML, true);
+            findFeedback.value = `${toBnDigits(replaced)}টি স্থানে পরিবর্তন সম্পন্ন হয়েছে।`;
+        } else {
+            findFeedback.value = 'কোনো মিল পাওয়া যায়নি।';
+        }
+        return;
+    }
+
+    if (!regex.test(content.value)) {
+        findFeedback.value = 'কোনো মিল পাওয়া যায়নি।';
+        return;
+    }
+    const next = content.value.replace(regex, replaceText.value);
+    setContent(next, true);
+    findFeedback.value = replaceAll ? 'সকল মিল পরিবর্তন সম্পন্ন হয়েছে।' : '১টি পরিবর্তন সম্পন্ন হয়েছে।';
+}
+
+// Smart Clean Paste / Bangla Editorial Cleanup
+function cleanEditorialFormatting() {
+    let html = content.value || '';
+    if (!html.trim()) return;
+    // Strip MS Word / Google Docs junk styles, empty spans, excessive nbsp
+    html = html
+        .replace(/\s+class="(?:Mso[^"]*|Apple-[^"]*)"/gi, '')
+        .replace(/\s+style="[^"]*(?:mso-|font-family:\s*Calibri|font-family:\s*Arial|background:\s*white)[^"]*"/gi, '')
+        .replace(/<span[^>]*>\s*<\/span>/gi, '')
+        .replace(/(&nbsp;|\u00A0){2,}/g, ' ')
+        .replace(/<p[^>]*>\s*(?:&nbsp;|<br\s*\/?>)?\s*<\/p>/gi, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    setContent(html, true);
+    syncVisualDom(true);
+    inlineUploadNotice.value = '✓ বাড়তি ফরম্যাট ও ফাঁকা স্পেস পরিষ্কার করা হয়েছে।';
+    setTimeout(() => { inlineUploadNotice.value = ''; }, 2400);
 }
 
 function confirmImageUrl() {
@@ -699,11 +923,53 @@ function formatHtmlCode() {
 
 // Keyboard shortcuts
 function handleVisualKeydown(e) {
+    if (showSlashMenu.value) {
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            slashSelectedIdx.value = (slashSelectedIdx.value + 1) % SLASH_COMMANDS.length;
+            return;
+        }
+        if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            slashSelectedIdx.value = (slashSelectedIdx.value - 1 + SLASH_COMMANDS.length) % SLASH_COMMANDS.length;
+            return;
+        }
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            executeSlashCommand(SLASH_COMMANDS[slashSelectedIdx.value]);
+            return;
+        }
+        if (e.key === 'Escape' || e.key === 'Backspace' || e.key === ' ') {
+            showSlashMenu.value = false;
+        }
+    }
+
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+            const range = sel.getRangeAt(0);
+            const txt = range.startContainer?.textContent || '';
+            const before = txt.slice(0, range.startOffset);
+            if (before.trim() === '') {
+                slashSelectedIdx.value = 0;
+                showSlashMenu.value = true;
+            }
+        }
+    }
+
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
         const key = e.key.toLowerCase();
         if (key === 'k') {
             e.preventDefault();
             openLinkDialog();
+        } else if (key === 'h') {
+            e.preventDefault();
+            showFindReplace.value = !showFindReplace.value;
+        } else if (key === '/') {
+            e.preventDefault();
+            saveSelection();
+            slashSelectedIdx.value = 0;
+            showSlashMenu.value = !showSlashMenu.value;
         } else if (key === 'z' && !e.shiftKey) {
             e.preventDefault();
             undo();
@@ -719,7 +985,9 @@ function handleVisualKeydown(e) {
 
 function handleGlobalKeydown(e) {
     if (e.key === 'Escape') {
-        if (showCodeStudioModal.value) showCodeStudioModal.value = false;
+        if (showSlashMenu.value) showSlashMenu.value = false;
+        else if (showFindReplace.value) showFindReplace.value = false;
+        else if (showCodeStudioModal.value) showCodeStudioModal.value = false;
         else if (showCodeBlockModal.value) showCodeBlockModal.value = false;
         else if (showLinkModal.value) showLinkModal.value = false;
         else if (showVideoModal.value) showVideoModal.value = false;
@@ -993,7 +1261,19 @@ onBeforeUnmount(() => {
                     <button type="button" @click="insertEditorialBlock('warning')" class="w-full text-left px-3 py-1.5 hover:bg-muted cursor-pointer">⚠️ সতর্কতা / দৃষ্টি আকর্ষণ</button>
                     <button type="button" @click="insertEditorialBlock('tip')" class="w-full text-left px-3 py-1.5 hover:bg-muted cursor-pointer">✅ সম্পাদকীয় টিপস</button>
                     <button type="button" @click="insertEditorialBlock('quote')" class="w-full text-left px-3 py-1.5 hover:bg-muted cursor-pointer">❝ বিশেষ উদ্ধৃতি কার্ড</button>
-                    <button type="button" @click="insertEditorialBlock('accordion')" class="w-full text-left px-3 py-1.5 hover:bg-muted cursor-pointer">▸ প্রশ্নোত্তর / অ্যাকর্ডিয়ন</button>
+                    <button type="button" @click="insertEditorialBlock('accordion')" class="w-full text-left px-3 py-1.5 hover:bg-muted cursor-pointer">▸ প্রশ্নোত্তর / অ্যাকর্ডিয়ন (FAQ)</button>
+                </div>
+            </div>
+
+            <!-- Bangla Newsroom Templates -->
+            <div v-if="!compact" class="relative">
+                <button type="button" @click="toggleMenu('templates')" title="সংবাদপত্র টেমপ্লেট" class="h-7 px-2 rounded border border-line hover:border-crimson cursor-pointer">📰 টেমপ্লেট ▾</button>
+                <div v-if="openMenu === 'templates'" class="absolute left-0 top-full mt-1 z-50 w-56 py-1.5 rounded-lg bg-card border border-line shadow-xl text-xs">
+                    <p class="px-3 py-1 text-[10px] font-bold uppercase text-ink-secondary border-b border-line mb-1">নিউজরুম কাঠামো</p>
+                    <button type="button" @click="insertNewsTemplate('breaking')" class="w-full text-left px-3 py-1.5 hover:bg-muted cursor-pointer">⚡ ব্রেকিং নিউজ ফরম্যাট</button>
+                    <button type="button" @click="insertNewsTemplate('interview')" class="w-full text-left px-3 py-1.5 hover:bg-muted cursor-pointer">🎙 সাক্ষাৎকার (Q&amp;A) ফরম্যাট</button>
+                    <button type="button" @click="insertNewsTemplate('analysis')" class="w-full text-left px-3 py-1.5 hover:bg-muted cursor-pointer">📊 বিশ্লেষণ + টেবিল + FAQ</button>
+                    <button type="button" @click="insertNewsTemplate('live')" class="w-full text-left px-3 py-1.5 hover:bg-muted cursor-pointer">🔴 লাইভ আপডেট টাইমলাইন</button>
                 </div>
             </div>
 
@@ -1010,8 +1290,66 @@ onBeforeUnmount(() => {
                 + আরও পড়ুন
             </button>
 
-            <!-- Clear formatting -->
-            <button type="button" @click="clearFormatting" title="ফরম্যাট মুছুন" class="h-7 px-2 rounded border border-line text-ink-secondary hover:border-crimson hover:text-crimson cursor-pointer ml-auto">Tx</button>
+            <!-- Find & Replace + Clean Paste -->
+            <div class="inline-flex items-center gap-1 ml-auto">
+                <button
+                    v-if="!compact"
+                    type="button"
+                    @click="showFindReplace = !showFindReplace; findFeedback = ''"
+                    title="খুঁজুন ও পরিবর্তন করুন (Ctrl+H)"
+                    class="h-7 px-2 rounded border cursor-pointer"
+                    :class="showFindReplace ? 'bg-crimson text-white border-crimson' : 'border-line text-ink-secondary hover:border-crimson hover:text-crimson'"
+                >🔍 খুঁজুন</button>
+                <button
+                    v-if="!compact"
+                    type="button"
+                    @click="cleanEditorialFormatting"
+                    title="Word/Google Docs থেকে পেস্ট করা বাড়তি স্টাইল ও স্পেস পরিষ্কার করুন"
+                    class="h-7 px-2 rounded border border-line text-ink-secondary hover:border-crimson hover:text-crimson cursor-pointer"
+                >✨ ক্লিন</button>
+                <button type="button" @click="clearFormatting" title="সিলেক্টেড ফরম্যাট মুছুন" class="h-7 px-2 rounded border border-line text-ink-secondary hover:border-crimson hover:text-crimson cursor-pointer">Tx</button>
+            </div>
+        </div>
+
+        <!-- Find & Replace Bar -->
+        <div v-if="showFindReplace" class="px-3 py-2 bg-muted/90 border-b border-line flex flex-wrap items-center gap-2 text-xs">
+            <input v-model="findText" type="text" placeholder="কী খুঁজবেন..." class="h-8 flex-1 min-w-[140px] rounded border border-line bg-card px-2.5 text-xs" />
+            <input v-model="replaceText" type="text" placeholder="কী দিয়ে বদলাবেন..." class="h-8 flex-1 min-w-[140px] rounded border border-line bg-card px-2.5 text-xs" />
+            <span v-if="findText" class="text-[11px] font-semibold text-ink-secondary">মিল: {{ toBnDigits(findMatchCount) }}টি</span>
+            <button type="button" @click="runFindReplace(false)" class="h-8 px-3 rounded bg-nav-charcoal text-white font-semibold hover:bg-crimson cursor-pointer">পরিবর্তন</button>
+            <button type="button" @click="runFindReplace(true)" class="h-8 px-3 rounded bg-crimson text-white font-bold hover:bg-crimson-hover cursor-pointer">সব পরিবর্তন</button>
+            <button type="button" @click="showFindReplace = false" class="px-1.5 text-ink-secondary hover:text-crimson cursor-pointer">✕</button>
+            <span v-if="findFeedback" class="w-full text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">{{ findFeedback }}</span>
+        </div>
+
+        <!-- Slash Command Quick Palette (type / on new line or Ctrl+/) -->
+        <div v-if="showSlashMenu" class="px-3 py-2 bg-card border-b-2 border-crimson/50 shadow-md">
+            <div class="flex items-center justify-between text-[11px] mb-1.5">
+                <span class="font-bold text-crimson">⚡ দ্রুত ব্লক ইনসার্ট (↑↓ + Enter অথবা ক্লিক করুন)</span>
+                <button type="button" @click="showSlashMenu = false" class="text-ink-secondary hover:text-crimson cursor-pointer">Esc ✕</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 text-xs">
+                <button
+                    v-for="(cmd, idx) in SLASH_COMMANDS"
+                    :key="cmd.id"
+                    type="button"
+                    @click="executeSlashCommand(cmd)"
+                    class="flex items-center gap-2 px-2.5 py-1.5 rounded border text-left transition-colors cursor-pointer"
+                    :class="idx === slashSelectedIdx ? 'bg-crimson text-white border-crimson' : 'bg-surface border-line hover:border-crimson'"
+                >
+                    <span class="font-bold text-xs shrink-0">{{ cmd.icon }}</span>
+                    <div class="min-w-0 leading-tight">
+                        <p class="font-semibold truncate text-[11px]">{{ cmd.label }}</p>
+                        <p class="text-[9.5px] opacity-75 truncate">{{ cmd.hint }}</p>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- Inline Drop/Paste Image Notice -->
+        <div v-if="inlineUploadNotice" class="px-3 py-1.5 bg-emerald-500/15 border-b border-emerald-500/30 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+            <span v-if="isInlineUploading" class="w-3 h-3 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin"></span>
+            <span>{{ inlineUploadNotice }}</span>
         </div>
 
         <!-- Inline Related News Picker Drawer -->
@@ -1059,8 +1397,15 @@ onBeforeUnmount(() => {
                     @mouseup="saveSelection(); refreshActiveFormats()"
                     @blur="saveSelection"
                     @keydown="handleVisualKeydown"
-                    class="bm-editor-canvas article-body p-4 sm:p-5 text-ink focus:outline-none"
-                    :class="isFullscreen ? 'max-w-[780px] mx-auto bg-card border border-line rounded-lg shadow-xs' : ''"
+                    @paste="handleVisualPaste"
+                    @dragover.prevent="isEditorDragOver = true"
+                    @dragleave="isEditorDragOver = false"
+                    @drop="handleVisualDrop"
+                    class="bm-editor-canvas article-body p-4 sm:p-5 text-ink focus:outline-none transition-colors"
+                    :class="[
+                        isFullscreen ? 'max-w-[780px] mx-auto bg-card border border-line rounded-lg shadow-xs' : '',
+                        isEditorDragOver ? 'ring-2 ring-inset ring-crimson bg-crimson/5' : ''
+                    ]"
                     :style="{ minHeight: `${minHeight}px` }"
                 ></div>
             </div>
@@ -1167,18 +1512,21 @@ onBeforeUnmount(() => {
                 <button type="button" @click="toggleMenu('shortcuts')" class="hover:text-crimson cursor-pointer">
                     ⌨ শর্টকাট
                 </button>
-                <div v-if="openMenu === 'shortcuts'" class="absolute right-0 bottom-full mb-2 z-50 w-56 p-3 rounded-lg bg-card border border-line shadow-xl text-ink space-y-1">
-                    <p class="font-bold border-b border-line pb-1 mb-1">কীবোর্ড শর্টকাট</p>
+                <div v-if="openMenu === 'shortcuts'" class="absolute right-0 bottom-full mb-2 z-50 w-64 p-3 rounded-lg bg-card border border-line shadow-xl text-ink space-y-1">
+                    <p class="font-bold border-b border-line pb-1 mb-1">কীবোর্ড শর্টকাট ও টিপস</p>
+                    <p class="flex justify-between"><span>দ্রুত ব্লক মেনু</span><kbd class="font-mono">/ বা Ctrl+/</kbd></p>
+                    <p class="flex justify-between"><span>খুঁজুন ও পরিবর্তন</span><kbd class="font-mono">Ctrl+H</kbd></p>
                     <p class="flex justify-between"><span>বোল্ড / ইটালিক / আন্ডারলাইন</span><kbd class="font-mono">Ctrl+B/I/U</kbd></p>
                     <p class="flex justify-between"><span>লিংক যুক্ত</span><kbd class="font-mono">Ctrl+K</kbd></p>
                     <p class="flex justify-between"><span>আনডু / রিডু</span><kbd class="font-mono">Ctrl+Z / Y</kbd></p>
                     <p class="flex justify-between"><span>ফুলস্ক্রিন</span><kbd class="font-mono">Ctrl+Shift+F</kbd></p>
+                    <p class="pt-1 border-t border-line text-[10px] text-ink-secondary">ছবি সরাসরি ক্যানভাসে ড্র্যাগ বা Ctrl+V করে পেস্ট করুন।</p>
                 </div>
             </div>
         </div>
 
         <!-- Media Library Modal -->
-        <MediaLibraryModal v-if="showMediaModal" @select="onSelectMedia" @close="showMediaModal = false" />
+        <MediaLibraryModal v-if="showMediaModal" :show-insert-options="true" @select="onSelectMedia" @close="showMediaModal = false" />
 
         <!-- Link Modal -->
         <Teleport to="body">
