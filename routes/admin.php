@@ -91,6 +91,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::resource('polls', PollController::class)->except(['show']);
 
             Route::post('/ads/{ad}/toggle', [AdSlotController::class, 'toggle'])->name('ads.toggle');
+            Route::post('/ads/{ad}/reset-stats', [AdSlotController::class, 'resetStats'])->name('ads.reset-stats');
             Route::resource('ads', AdSlotController::class)->except(['show']);
 
             Route::post('/pages/{page}/toggle', [PageController::class, 'toggle'])->name('pages.toggle');

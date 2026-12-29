@@ -4,12 +4,7 @@
             {{-- Col 1: Brand & Editors --}}
             <div class="space-y-3">
                 <a href="/" class="inline-block" aria-label="{{ $siteSettings['site_name_bn'] ?? 'বাংলা মেইল' }}">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 64" class="h-10 w-auto" role="img" aria-label="{{ $siteSettings['site_name_bn'] ?? 'বাংলা মেইল' }}">
-                        <rect x="0" y="54" width="320" height="3" fill="var(--brand-crimson)" rx="1.5"/>
-                        <text x="160" y="42" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="40" font-weight="700" letter-spacing="-0.5">
-                            <tspan fill="var(--brand-crimson)">Bangla</tspan><tspan class="fill-ink"> Mail</tspan>
-                        </text>
-                    </svg>
+                    @include('components.brand-logo', ['size' => 'md', 'settings' => $siteSettings ?? []])
                 </a>
                 <div class="text-sm text-ink space-y-1">
                     @if (!empty($siteSettings['editor_acting']))
@@ -70,7 +65,11 @@
         </div>
 
         <div class="mt-8 pt-4 border-t border-line text-center text-xs text-ink-secondary">
-            © {{ \App\Support\BanglaHelper::toBnDigits(date('Y')) }} {{ $siteSettings['site_name_bn'] ?? 'বাংলা মেইল' }}। সর্বস্বত্ব সংরক্ষিত।
+            @if (!empty($siteSettings['copyright_bn']))
+                {{ $siteSettings['copyright_bn'] }}
+            @else
+                © {{ \App\Support\BanglaHelper::toBnDigits(date('Y')) }} {{ $siteSettings['site_name_bn'] ?? 'বাংলা মেইল' }}। সর্বস্বত্ব সংরক্ষিত।
+            @endif
         </div>
     </div>
 </footer>

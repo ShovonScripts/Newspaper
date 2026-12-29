@@ -39,7 +39,7 @@
                             <form action="{{ route('admin.videos.toggle', $video) }}" method="POST" class="inline">
                                 @csrf <input type="hidden" name="field" value="status">
                                 <button type="submit" class="px-2 py-0.5 rounded-full cursor-pointer {{ $video->status === 'published' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
-                                    {{ $video->status }}
+                                    {{ \App\Support\BanglaHelper::statusLabelBn($video->status) }}
                                 </button>
                             </form>
                         </td>

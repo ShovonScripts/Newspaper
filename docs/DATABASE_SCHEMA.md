@@ -214,13 +214,23 @@ Managed ad zones supporting Google AdSense/GPT scripts or direct sponsor image b
 | `slot_key` | `VARCHAR(80)` | NOT NULL, UNIQUE | e.g., `header_leaderboard`, `home_mid_1`, `article_sidebar_300x250`, `article_inline_1` |
 | `label` | `VARCHAR(120)` | NOT NULL | Admin human-readable label |
 | `type` | `ENUM('script','image_banner')` | NOT NULL DEFAULT `'image_banner'` | |
+| `format` | `VARCHAR(40)` | NOT NULL DEFAULT `'leaderboard'` | `leaderboard`, `billboard`, `sidebar_rect`, `inline_banner`, `sticky_bottom`, `popup_modal`, `native_card` |
 | `code_html` | `TEXT` | NULL | Trusted AdSense/GPT snippet (`super_admin` only) |
-| `image_path` | `VARCHAR(255)` | NULL | Banner image for direct sponsor ads |
-| `target_url` | `VARCHAR(500)` | NULL | Click-through URL |
+| `image_path` | `VARCHAR(255)` | NULL | Desktop banner image for direct sponsor ads |
+| `mobile_image_path` | `VARCHAR(255)` | NULL | Optional responsive mobile creative |
+| `sponsor_name` | `VARCHAR(120)` | NULL | Sponsor/brand attribution |
+| `headline` | `VARCHAR(220)` | NULL | Native card / popup headline |
+| `cta_text` | `VARCHAR(60)` | NULL | Native card / popup CTA label |
+| `target_url` | `VARCHAR(500)` | NULL | Click-through URL (routed via `/ad/click/{id}`) |
 | `device` | `ENUM('all','desktop','mobile')` | NOT NULL DEFAULT `'all'` | Responsive display rule |
-| `starts_at` | `TIMESTAMP` | NULL | Optional schedule start |
-| `ends_at` | `TIMESTAMP` | NULL | Optional schedule end |
+| `category_id` | `BIGINT UNSIGNED` | NULL, FK → `categories.id` (`SET NULL`) | Optional category targeting |
+| `priority` | `SMALLINT UNSIGNED` | NOT NULL DEFAULT `10` | Sort priority |
+| `is_dismissible` | `TINYINT(1)` | NOT NULL DEFAULT `1` | Allow closing sticky/popup ads |
+| `starts_at` | `TIMESTAMP` | NULL | Optional schedule start (UTC) |
+| `ends_at` | `TIMESTAMP` | NULL | Optional schedule end (UTC) |
 | `is_active` | `TINYINT(1)` | NOT NULL DEFAULT `1` | |
+| `impressions_count` | `BIGINT UNSIGNED` | NOT NULL DEFAULT `0` | Deduped Query Builder increment |
+| `clicks_count` | `BIGINT UNSIGNED` | NOT NULL DEFAULT `0` | Query Builder increment |
 | `created_at` / `updated_at` | `TIMESTAMP` | NULL | |
 
 ---

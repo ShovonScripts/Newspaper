@@ -18,6 +18,7 @@ const islandRegistry = {
     BanglaConverter: () => import('./islands/BanglaConverter.vue'),
     PhotoLightbox: () => import('./islands/PhotoLightbox.vue'),
     PollWidget: () => import('./islands/PollWidget.vue'),
+    FloatingAdOverlay: () => import('./islands/FloatingAdOverlay.vue'),
     BackToTop: () => import('./islands/BackToTop.vue'),
 };
 
@@ -54,8 +55,45 @@ async function mountIslands() {
     );
 }
 
+function observeAdImpressions() {
+    const adNodes = document.querySelectorAll('[data-ad-track-id]');
+    if (!adNodes.length || typeof IntersectionObserver === 'undefined') {
+        return;
+    }
+
+    const seen = new Set();
+    const observer = new IntersectionObserver(
+        (entries) => {
+            entries.forEach((entry) => {
+                if (!entry.isIntersecting) {
+                    return;
+                }
+                const el = entry.target;
+                const adId = el.dataset.adTrackId;
+                observer.unobserve(el);
+                if (!adId || seen.has(adId)) {
+                    return;
+                }
+                seen.add(adId);
+                fetch(`/api/v1/ads/${adId}/impression`, {
+                    method: 'POST',
+                    headers: { Accept: 'application/json' },
+                    keepalive: true,
+                }).catch(() => {});
+            });
+        },
+        { threshold: 0.5 },
+    );
+
+    adNodes.forEach((el) => observer.observe(el));
+}
+
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', mountIslands, { once: true });
+    document.addEventListener('DOMContentLoaded', () => {
+        mountIslands();
+        observeAdImpressions();
+    }, { once: true });
 } else {
     mountIslands();
+    observeAdImpressions();
 }

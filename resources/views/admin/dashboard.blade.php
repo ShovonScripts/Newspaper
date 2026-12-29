@@ -32,7 +32,7 @@
             <p class="text-2xl font-bold mt-1">{{ \App\Support\BanglaHelper::toBnDigits($stats['total_published']) }}</p>
         </div>
         <div class="rounded-lg border border-line bg-card p-4 border-l-4 border-l-amber-500">
-            <p class="text-[11px] text-ink-secondary">খসড়া (Draft)</p>
+            <p class="text-[11px] text-ink-secondary">খসড়া</p>
             <p class="text-2xl font-bold mt-1">{{ \App\Support\BanglaHelper::toBnDigits($stats['drafts']) }}</p>
         </div>
         <div class="rounded-lg border border-line bg-card p-4 border-l-4 border-l-blue-600">
@@ -95,7 +95,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div class="lg:col-span-7 rounded-lg border border-line bg-card overflow-hidden">
             <div class="px-4 py-3 bg-muted border-b border-line flex items-center justify-between">
-                <h2 class="text-sm font-bold">খসড়া অনুমোদন কিউ (Drafts)</h2>
+                <h2 class="text-sm font-bold">খসড়া অনুমোদন কিউ</h2>
                 <a href="{{ route('admin.articles.index', ['status' => 'draft']) }}" class="text-xs text-crimson hover:underline">সব দেখুন</a>
             </div>
             <ul class="divide-y divide-line text-sm">
@@ -137,10 +137,10 @@
 
             <div class="rounded-lg border border-line bg-card p-4 text-xs space-y-1.5">
                 <h2 class="text-sm font-bold text-ink mb-2">সিস্টেম তথ্য</h2>
-                <p class="flex justify-between"><span class="text-ink-secondary">PHP Version</span><span class="font-mono">{{ $systemInfo['php_version'] }}</span></p>
-                <p class="flex justify-between"><span class="text-ink-secondary">Laravel</span><span class="font-mono">{{ $systemInfo['laravel_version'] }}</span></p>
-                <p class="flex justify-between"><span class="text-ink-secondary">Cache Driver</span><span class="font-mono">{{ $systemInfo['cache_driver'] }}</span></p>
-                <p class="flex justify-between"><span class="text-ink-secondary">Database</span><span class="font-mono">{{ $systemInfo['db_driver'] }}</span></p>
+                <p class="flex justify-between"><span class="text-ink-secondary">পিএইচপি ভার্সন</span><span class="font-mono">{{ $systemInfo['php_version'] }}</span></p>
+                <p class="flex justify-between"><span class="text-ink-secondary">লারাভেল</span><span class="font-mono">{{ $systemInfo['laravel_version'] }}</span></p>
+                <p class="flex justify-between"><span class="text-ink-secondary">ক্যাশ ড্রাইভার</span><span class="font-mono">{{ $systemInfo['cache_driver'] }}</span></p>
+                <p class="flex justify-between"><span class="text-ink-secondary">ডেটাবেস</span><span class="font-mono">{{ $systemInfo['db_driver'] }}</span></p>
             </div>
         </div>
     </div>
@@ -169,7 +169,7 @@
                                 <td class="px-3 py-2.5 text-xs text-ink-secondary">{{ $article->category?->name_bn }}</td>
                                 <td class="px-3 py-2.5 text-xs">
                                     <span class="px-2 py-0.5 rounded-full {{ $article->status === 'published' ? 'bg-emerald-100 text-emerald-800' : ($article->status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800') }}">
-                                        {{ $article->status }}
+                                        {{ \App\Support\BanglaHelper::statusLabelBn($article->status) }}
                                     </span>
                                 </td>
                                 <td class="px-3 py-2.5 text-right text-xs">

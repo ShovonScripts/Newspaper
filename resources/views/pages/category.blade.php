@@ -2,6 +2,8 @@
 
 @section('content')
     <div class="py-6">
+        @include('components.ad-slot', ['slotKey' => 'category_top_banner', 'categoryId' => $category->id])
+
         <div class="section-heading flex flex-wrap items-end justify-between gap-3 mb-5">
             <div>
                 <h1 class="text-2xl sm:text-3xl font-bold text-ink">

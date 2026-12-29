@@ -34,12 +34,7 @@
             {{-- Center: Brand Masthead Logo --}}
             <div class="col-span-4 text-center">
                 <a href="/" class="inline-flex flex-col items-center group" aria-label="{{ $siteSettings['site_name_bn'] ?? 'বাংলা মেইল' }} হোমপেজ">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 64" class="h-12 w-auto mx-auto" role="img" aria-label="{{ $siteSettings['site_name_bn'] ?? 'বাংলা মেইল' }}">
-                        <rect x="0" y="54" width="320" height="3" fill="var(--brand-crimson)" rx="1.5"/>
-                        <text x="160" y="42" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="40" font-weight="700" letter-spacing="-0.5">
-                            <tspan fill="var(--brand-crimson)">Bangla</tspan><tspan class="fill-ink"> Mail</tspan>
-                        </text>
-                    </svg>
+                    @include('components.brand-logo', ['size' => 'lg', 'settings' => $siteSettings ?? [], 'center' => true])
                     <span class="mt-1 text-[11px] tracking-wide text-ink-secondary">
                         {{ $siteSettings['tagline_bn'] ?? 'আজকের খবর, সর্বশেষ খবর, ব্রেকিং নিউজ' }}
                     </span>
@@ -102,12 +97,7 @@
         </button>
 
         <a href="/" class="shrink-0" aria-label="{{ $siteSettings['site_name_bn'] ?? 'বাংলা মেইল' }} হোমপেজ">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 64" class="h-8 w-auto" role="img" aria-label="{{ $siteSettings['site_name_bn'] ?? 'বাংলা মেইল' }}">
-                <rect x="0" y="54" width="320" height="3" fill="var(--brand-crimson)" rx="1.5"/>
-                <text x="160" y="42" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="40" font-weight="700" letter-spacing="-0.5">
-                    <tspan fill="var(--brand-crimson)">Bangla</tspan><tspan class="fill-ink"> Mail</tspan>
-                </text>
-            </svg>
+            @include('components.brand-logo', ['size' => 'sm', 'settings' => $siteSettings ?? []])
         </a>
 
         <div class="flex items-center gap-1">

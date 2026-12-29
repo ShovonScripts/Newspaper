@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Public\AdTrackingController;
 use App\Http\Controllers\Public\ArchiveController;
 use App\Http\Controllers\Public\ArticleController;
 use App\Http\Controllers\Public\AuthorController;
@@ -31,6 +32,10 @@ Route::get('/photo/{id}', [PhotoGalleryController::class, 'show'])
     ->whereNumber('id')
     ->name('photo.show');
 Route::get('/poll', [PollController::class, 'index'])->name('poll.index');
+Route::get('/ad/click/{ad}', [AdTrackingController::class, 'click'])
+    ->whereNumber('ad')
+    ->middleware('throttle:60,1')
+    ->name('ad.click');
 Route::get('/search', [SearchController::class, 'index'])->name('search');
 Route::get('/archive', [ArchiveController::class, 'index'])->name('archive');
 Route::get('/topic/{slug}', [TopicController::class, 'show'])->name('topic.show');

@@ -8,7 +8,7 @@
             <select name="role" class="h-9 rounded border border-line bg-card px-2.5">
                 <option value="">সব রোল</option>
                 @foreach (['super_admin', 'editor', 'sub_editor', 'reporter'] as $r)
-                    <option value="{{ $r }}" @selected($role === $r)>{{ $r }}</option>
+                    <option value="{{ $r }}" @selected($role === $r)>{{ \App\Support\BanglaHelper::roleLabelBn($r) }}</option>
                 @endforeach
             </select>
             <button type="submit" class="h-9 px-4 rounded bg-nav-charcoal text-white font-semibold cursor-pointer">ফিল্টার</button>
@@ -34,7 +34,7 @@
                             <div>{{ $u->name_bn ?: $u->name }}<div class="text-[11px] font-normal text-ink-secondary">{{ $u->designation_bn }}</div></div>
                         </td>
                         <td class="px-3 py-2.5 text-xs">{{ $u->email }}</td>
-                        <td class="px-3 py-2.5 text-xs"><span class="px-2 py-0.5 rounded bg-muted border border-line font-semibold">{{ $u->role }}</span></td>
+                        <td class="px-3 py-2.5 text-xs"><span class="px-2 py-0.5 rounded bg-muted border border-line font-semibold">{{ \App\Support\BanglaHelper::roleLabelBn($u->role) }}</span></td>
                         <td class="px-3 py-2.5 text-xs">{{ \App\Support\BanglaHelper::toBnDigits($u->articles_count) }}</td>
                         <td class="px-3 py-2.5 text-xs">
                             @if ($u->id !== auth()->id())

@@ -9,24 +9,20 @@ class AdSlotSeeder extends Seeder
 {
     public function run(): void
     {
-        $slots = [
-            ['slot_key' => 'header_leaderboard',      'label' => 'Header Leaderboard (728x90 / 970x90)', 'device' => 'all'],
-            ['slot_key' => 'home_mid_1',              'label' => 'Homepage Mid Banner 1',                'device' => 'all'],
-            ['slot_key' => 'home_mid_2',              'label' => 'Homepage Mid Banner 2',                'device' => 'all'],
-            ['slot_key' => 'article_sidebar_300x250', 'label' => 'Article Sidebar (300x250)',            'device' => 'all'],
-            ['slot_key' => 'article_inline_1',        'label' => 'Article Inline Mid-Body',              'device' => 'all'],
-        ];
+        $positions = config('news.ad_positions', []);
 
-        foreach ($slots as $slot) {
-            AdSlot::updateOrCreate(
-                ['slot_key' => $slot['slot_key']],
-                [
-                    'label' => $slot['label'],
-                    'type' => 'image_banner',
-                    'device' => $slot['device'],
-                    'is_active' => false,
-                ],
-            );
+        foreach ($positions as $slotKey => $meta) {
+            $slot = AdSlot::query()->firstOrNew(['slot_key' => $slotKey]);
+            $slot->label = $meta['label'] ?? $slotKey;
+            $slot->format = $meta['format'] ?? 'leaderboard';
+            if (! $slot->exists) {
+                $slot->type = 'image_banner';
+                $slot->device = $meta['device'] ?? 'all';
+                $slot->priority = $meta['priority'] ?? 10;
+                $slot->is_dismissible = true;
+                $slot->is_active = false;
+            }
+            $slot->save();
         }
     }
 }

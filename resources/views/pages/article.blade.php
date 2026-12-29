@@ -8,7 +8,7 @@
         </div>
     @endif
 
-    @include('components.ad-slot', ['slotKey' => 'header_leaderboard'])
+    @include('components.ad-slot', ['slotKey' => 'header_leaderboard', 'categoryId' => $article->category_id])
 
     @php
         $imgSrc = $article->featuredImage?->path
@@ -114,7 +114,7 @@
             <article class="article-body mt-6 text-ink">
                 {!! $beforeAd !!}
                 @if ($afterAd !== '')
-                    @include('components.ad-slot', ['slotKey' => 'article_inline_1'])
+                    @include('components.ad-slot', ['slotKey' => 'article_inline_1', 'categoryId' => $article->category_id])
                     {!! $afterAd !!}
                 @endif
             </article>
@@ -159,11 +159,13 @@
                     @endforeach
                 </div>
             @endif
+
+            @include('components.ad-slot', ['slotKey' => 'article_bottom_banner', 'categoryId' => $article->category_id])
         </div>
 
         {{-- Sidebar Column --}}
         <aside class="lg:col-span-4 space-y-6">
-            @include('components.ad-slot', ['slotKey' => 'article_sidebar_300x250'])
+            @include('components.ad-slot', ['slotKey' => 'article_sidebar_300x250', 'categoryId' => $article->category_id])
 
             @if ($related->isNotEmpty())
                 <div class="border border-line rounded-md bg-card overflow-hidden">
@@ -184,6 +186,10 @@
                 data-island="LatestPopularWidget"
                 data-props='@json(["latest" => $latestSummaries, "popular" => $popularSummaries])'
             ></div>
+
+            <div class="lg:sticky lg:top-16">
+                @include('components.ad-slot', ['slotKey' => 'article_sidebar_sticky', 'categoryId' => $article->category_id])
+            </div>
         </aside>
     </div>
 @endsection

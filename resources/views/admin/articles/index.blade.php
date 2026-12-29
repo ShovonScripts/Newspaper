@@ -70,10 +70,10 @@
             @csrf
             <select name="action" required class="h-8 rounded border border-line bg-card px-2.5">
                 <option value="">বাল্ক অ্যাকশন নির্বাচন...</option>
-                <option value="publish">প্রকাশ করুন (Publish)</option>
-                <option value="draft">খসড়ায় নিন (Draft)</option>
-                <option value="archive">আর্কাইভ করুন (Archive)</option>
-                <option value="trash">ট্র্যাশে পাঠান (Trash)</option>
+                <option value="publish">প্রকাশ করুন</option>
+                <option value="draft">খসড়ায় নিন</option>
+                <option value="archive">আর্কাইভ করুন</option>
+                <option value="trash">ট্র্যাশে পাঠান</option>
             </select>
             <button type="submit" onclick="return confirm('নির্বাচিত সংবাদগুলোতে এই অ্যাকশন প্রয়োগ করবেন?')" class="h-8 px-3 rounded bg-nav-charcoal text-white font-semibold hover:bg-crimson cursor-pointer">
                 প্রয়োগ করুন
@@ -144,11 +144,11 @@
                                     @csrf
                                     <input type="hidden" name="field" value="status">
                                     <button type="submit" class="px-2 py-0.5 rounded-full cursor-pointer {{ $article->status === 'published' ? 'bg-emerald-100 text-emerald-800' : ($article->status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800') }}">
-                                        {{ $article->status }}
+                                        {{ \App\Support\BanglaHelper::statusLabelBn($article->status) }}
                                     </button>
                                 </form>
                             @else
-                                <span class="px-2 py-0.5 rounded-full bg-muted">{{ $filters['trashed'] ? 'trashed' : $article->status }}</span>
+                                <span class="px-2 py-0.5 rounded-full bg-muted">{{ \App\Support\BanglaHelper::statusLabelBn($filters['trashed'] ? 'trashed' : $article->status) }}</span>
                             @endif
                         </td>
                         <td class="px-3 py-2.5 text-right text-xs whitespace-nowrap space-x-2">

@@ -21,6 +21,7 @@ This document specifies all Laravel routes, JSON API v1 contracts, service layer
 | `GET` | `/photo` | `Public\PhotoGalleryController@index` | Paginated `ছবিঘর` albums (`?category=`) |
 | `GET` | `/photo/{id}` | `Public\PhotoGalleryController@show` | Album detail + `PhotoLightbox` + deduped view hit |
 | `GET` | `/poll` | `Public\PollController@index` | Active & closed `অনলাইন জরিপ` archive |
+| `GET` | `/ad/click/{ad}` | `Public\AdTrackingController@click` | Increments `clicks_count` via Query Builder & redirects `302` |
 | `GET` | `/archive` | `Public\ArchiveController@index` | Filter by `?date=YYYY-MM-DD&category=` |
 | `GET` | `/converter` | `Public\UtilityController@converter` | Client-side Bijoy ANSI ↔ Unicode page |
 | `GET` | `/search` | `Public\SearchController@index` | `?q=...`, FULLTEXT + `LIKE` fallback |
@@ -51,6 +52,7 @@ This document specifies all Laravel routes, JSON API v1 contracts, service layer
 | `GET` | `/api/v1/prayer-times` | `Api\V1\PrayerApiController@show` | `60,1` |
 | `POST` | `/api/v1/articles/{id}/view` | `Api\V1\ViewTrackingController@store` | `10,1` |
 | `POST` | `/api/v1/polls/{poll}/vote` | `Api\V1\PollApiController@vote` | `15,1` |
+| `POST` | `/api/v1/ads/{ad}/impression` | `Api\V1\AdApiController@impression` | `60,1` |
 
 ---
 
@@ -77,7 +79,7 @@ Authenticated routes (`middleware: ['auth', 'active_user']`):
 - `resource /admin/videos` + `POST /admin/videos/{video}/toggle` (`editor+`)
 - `resource /admin/galleries` + `POST /admin/galleries/{gallery}/toggle` (`editor+`)
 - `resource /admin/polls` + `POST /admin/polls/{poll}/toggle` (`editor+`)
-- `resource /admin/ads` + `POST /admin/ads/{ad}/toggle` (`super_admin` only for `type=script`)
+- `resource /admin/ads` + `POST /admin/ads/{ad}/toggle` + `POST /admin/ads/{ad}/reset-stats` (`super_admin` only for `type=script`)
 - `resource /admin/pages` + `POST /admin/pages/{page}/toggle` (`editor+`)
 - `resource /admin/users` + `POST /admin/users/{user}/toggle` (`super_admin` only)
 - `GET/PUT /admin/settings` & `POST /admin/settings/brand-assets` → `Admin\SettingController` (`super_admin` only)

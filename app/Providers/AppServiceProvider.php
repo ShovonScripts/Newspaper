@@ -18,7 +18,9 @@ use App\Observers\PollObserver;
 use App\Observers\SiteSettingObserver;
 use App\Observers\TagObserver;
 use App\Observers\VideoObserver;
+use App\Support\CacheKeys;
 use App\View\Composers\PublicLayoutComposer;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -47,10 +49,18 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.admin', function ($view): void {
             $draftCount = 0;
             $scheduledCount = 0;
+            $siteSettings = [];
             try {
                 if (Schema::hasTable('articles')) {
                     $draftCount = Article::query()->where('status', 'draft')->count();
                     $scheduledCount = Article::query()->where('status', 'scheduled')->count();
+                }
+                if (Schema::hasTable('site_settings')) {
+                    $siteSettings = Cache::remember(
+                        CacheKeys::SITE_SETTINGS,
+                        now()->addHours(24),
+                        fn (): array => SiteSetting::query()->pluck('value', 'key')->all()
+                    );
                 }
             } catch (Throwable) {
                 // Keep defaults safely.
@@ -59,6 +69,7 @@ class AppServiceProvider extends ServiceProvider
             $view->with([
                 'adminDraftCount' => $draftCount,
                 'adminScheduledCount' => $scheduledCount,
+                'adminSiteSettings' => $siteSettings,
             ]);
         });
     }

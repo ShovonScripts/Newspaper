@@ -1,12 +1,30 @@
 @php
-    $seoTitle = $seo['title'] ?? config('news.brand.name_bn', 'বাংলা মেইল');
+    $activeSiteNameBn = $siteSettings['site_name_bn'] ?? config('news.brand.name_bn', 'বাংলা মেইল');
+    $activeSiteNameEn = $siteSettings['site_name_en'] ?? 'Bangla Mail';
+    $seoTitle = $seo['title'] ?? $activeSiteNameBn;
     $seoDesc = $seo['description'] ?? '';
     $seoCanonical = $seo['canonical'] ?? url()->current();
     $og = $seo['og'] ?? [];
     $twitter = $seo['twitter'] ?? [];
     $jsonLdBlocks = $seo['json_ld'] ?? [];
 
+    $rawFavicon = ltrim((string) ($siteSettings['favicon_path'] ?? ''), '/');
+    $faviconUrl = $rawFavicon !== '' && is_file(public_path($rawFavicon)) ? asset($rawFavicon) : null;
+
+    $rawAccent = trim((string) ($siteSettings['brand_accent_color'] ?? ''));
+    $brandAccent = preg_match('/^#[0-9A-Fa-f]{6}$/', $rawAccent) ? $rawAccent : null;
+
+    $rawGa4 = trim((string) ($siteSettings['ga4_id'] ?? ''));
+    $ga4Id = preg_match('/^G-[A-Z0-9]{4,20}$/', $rawGa4) ? $rawGa4 : null;
+
+    $rawGtm = trim((string) ($siteSettings['gtm_id'] ?? ''));
+    $gtmId = preg_match('/^GTM-[A-Z0-9]{4,20}$/', $rawGtm) ? $rawGtm : null;
+
+    $rawPixel = trim((string) ($siteSettings['meta_pixel_id'] ?? ''));
+    $metaPixelId = preg_match('/^[0-9]{5,20}$/', $rawPixel) ? $rawPixel : null;
+
     $drawerPayload = [
+        'brandNameEn' => $activeSiteNameEn,
         'categories' => [
             'primary' => ($navCategories['primary'] ?? collect())->map(fn ($cat) => [
                 'name_bn' => $cat->name_bn,
@@ -41,12 +59,15 @@
     <title>{{ $seoTitle }}</title>
     <meta name="description" content="{{ $seoDesc }}">
     <link rel="canonical" href="{{ $seoCanonical }}">
-    <link rel="alternate" type="application/rss+xml" title="{{ config('news.brand.name_bn', 'বাংলা মেইল') }} RSS" href="{{ url('/rss/rss.xml') }}">
+    @if ($faviconUrl)
+        <link rel="icon" href="{{ $faviconUrl }}">
+    @endif
+    <link rel="alternate" type="application/rss+xml" title="{{ $activeSiteNameBn }} RSS" href="{{ url('/rss/rss.xml') }}">
 
     {{-- OpenGraph --}}
     <meta property="og:type" content="{{ $og['type'] ?? 'website' }}">
     <meta property="og:locale" content="{{ $og['locale'] ?? 'bn_BD' }}">
-    <meta property="og:site_name" content="{{ $og['site_name'] ?? config('news.brand.name_bn', 'বাংলা মেইল') }}">
+    <meta property="og:site_name" content="{{ $og['site_name'] ?? $activeSiteNameBn }}">
     <meta property="og:title" content="{{ $og['title'] ?? $seoTitle }}">
     <meta property="og:description" content="{{ $og['description'] ?? $seoDesc }}">
     <meta property="og:url" content="{{ $og['url'] ?? $seoCanonical }}">
@@ -78,6 +99,42 @@
         })();
     </script>
 
+    @if ($brandAccent)
+        <style>:root { --brand-crimson: {{ $brandAccent }}; --brand-crimson-hover: {{ $brandAccent }}; }</style>
+    @endif
+
+    @if ($ga4Id)
+        <script async src="https://www.googletagmanager.com/gtag/js?id={{ $ga4Id }}"></script>
+        <script>
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', @json($ga4Id));
+        </script>
+    @endif
+
+    @if ($gtmId)
+        <script>
+            (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+            new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+            j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+            'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+            })(window,document,'script','dataLayer',@json($gtmId));
+        </script>
+    @endif
+
+    @if ($metaPixelId)
+        <script>
+            !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+            n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+            n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+            t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+            document,'script','https://connect.facebook.net/en_US/fbevents.js');
+            fbq('init', @json($metaPixelId));
+            fbq('track', 'PageView');
+        </script>
+    @endif
+
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-surface text-ink pb-12">
@@ -102,5 +159,33 @@
 
     {{-- Floating Back To Top Button Island --}}
     <div data-island="BackToTop" data-props="{}"></div>
+
+    @php
+        $serializeOverlayAd = function ($slot): ?array {
+            if (! $slot) {
+                return null;
+            }
+            return [
+                'id' => $slot->id,
+                'label' => $slot->label,
+                'headline' => $slot->headline,
+                'sponsor_name' => $slot->sponsor_name,
+                'cta_text' => $slot->cta_text,
+                'device' => $slot->device,
+                'is_dismissible' => (bool) $slot->is_dismissible,
+                'image_url' => $slot->image_path ? Storage::disk('public')->url($slot->image_path) : null,
+                'mobile_image_url' => $slot->mobile_image_path ? Storage::disk('public')->url($slot->mobile_image_path) : null,
+                'click_url' => $slot->target_url ? route('ad.click', $slot->id) : null,
+            ];
+        };
+        $stickyOverlay = $serializeOverlayAd(($activeAds ?? [])['site_sticky_bottom'] ?? null);
+        $popupOverlay = $serializeOverlayAd(($activeAds ?? [])['site_popup_modal'] ?? null);
+    @endphp
+    @if ($stickyOverlay || $popupOverlay)
+        <div
+            data-island="FloatingAdOverlay"
+            data-props='@json(["stickyAd" => $stickyOverlay, "popupAd" => $popupOverlay], JSON_UNESCAPED_UNICODE | JSON_HEX_APOS)'
+        ></div>
+    @endif
 </body>
 </html>

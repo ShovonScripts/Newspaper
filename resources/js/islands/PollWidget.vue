@@ -144,83 +144,87 @@ async function submitVote() {
                 </p>
             </div>
 
-            <!-- Voting Form -->
-            <form v-if="!isShowingResults" @submit.prevent="submitVote" class="space-y-2">
-                <label
-                    v-for="opt in localPoll.options"
-                    :key="opt.id"
-                    class="flex items-center gap-2.5 px-3 py-2.5 rounded-md border text-sm cursor-pointer transition-colors"
-                    :class="selectedOptionId === opt.id ? 'border-crimson bg-crimson/5 font-semibold text-ink' : 'border-line bg-surface hover:border-crimson/50 text-ink'"
-                >
-                    <input
-                        v-model="selectedOptionId"
-                        type="radio"
-                        :name="`poll_${localPoll.id}`"
-                        :value="opt.id"
-                        class="accent-crimson w-4 h-4 shrink-0"
-                    />
-                    <span>{{ opt.label_bn }}</span>
-                </label>
-
-                <div class="pt-2 flex items-center gap-2">
-                    <button
-                        type="submit"
-                        :disabled="isSubmitting"
-                        class="flex-1 h-9 rounded-md bg-crimson hover:bg-crimson-hover text-white text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer"
+            <!-- Morphing Vote Form / Results Switch -->
+            <Transition name="morph-panel" mode="out-in">
+                <form v-if="!isShowingResults" key="vote-form" @submit.prevent="submitVote" class="space-y-2">
+                    <label
+                        v-for="opt in localPoll.options"
+                        :key="opt.id"
+                        class="btn-tactile flex items-center gap-2.5 px-3 py-2.5 rounded-md border text-sm cursor-pointer"
+                        :class="selectedOptionId === opt.id ? 'border-crimson bg-crimson/5 font-semibold text-ink' : 'border-line bg-surface hover:border-crimson/50 text-ink'"
                     >
-                        {{ isSubmitting ? 'পাঠানো হচ্ছে...' : 'ভোট দিন' }}
-                    </button>
-                    <button
-                        type="button"
-                        @click="showResults = true"
-                        class="h-9 px-3 rounded-md border border-line bg-muted hover:border-crimson text-xs font-semibold text-ink-secondary hover:text-crimson transition-colors cursor-pointer"
-                    >
-                        ফলাফল দেখুন
-                    </button>
-                </div>
-            </form>
+                        <input
+                            v-model="selectedOptionId"
+                            type="radio"
+                            :name="`poll_${localPoll.id}`"
+                            :value="opt.id"
+                            class="accent-crimson w-4 h-4 shrink-0"
+                        />
+                        <span>{{ opt.label_bn }}</span>
+                    </label>
 
-            <!-- Results View -->
-            <div v-else class="space-y-2.5">
-                <div
-                    v-for="opt in localPoll.options"
-                    :key="opt.id"
-                    class="space-y-1"
-                >
-                    <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                        <span class="font-medium text-ink inline-flex items-center gap-1.5">
-                            <span>{{ opt.label_bn }}</span>
-                            <span
-                                v-if="votedOptionId === opt.id"
-                                class="text-[10px] px-1.5 py-0.5 rounded bg-crimson text-white font-bold"
-                            >
-                                আপনার ভোট
+                    <div class="pt-2 flex items-center gap-2">
+                        <button
+                            type="submit"
+                            :disabled="isSubmitting"
+                            class="btn-tactile flex-1 h-9 rounded-md bg-crimson hover:bg-crimson-hover text-white text-sm font-bold disabled:opacity-60 cursor-pointer overflow-hidden"
+                        >
+                            <Transition name="morph-btn" mode="out-in">
+                                <span :key="isSubmitting ? 'sending' : 'idle'">{{ isSubmitting ? 'পাঠানো হচ্ছে...' : 'ভোট দিন' }}</span>
+                            </Transition>
+                        </button>
+                        <button
+                            type="button"
+                            @click="showResults = true"
+                            class="btn-tactile h-9 px-3 rounded-md border border-line bg-muted hover:border-crimson text-xs font-semibold text-ink-secondary hover:text-crimson cursor-pointer"
+                        >
+                            ফলাফল দেখুন
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Results View -->
+                <div v-else key="results-view" class="space-y-2.5">
+                    <div
+                        v-for="opt in localPoll.options"
+                        :key="opt.id"
+                        class="space-y-1"
+                    >
+                        <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
+                            <span class="font-medium text-ink inline-flex items-center gap-1.5">
+                                <span>{{ opt.label_bn }}</span>
+                                <span
+                                    v-if="votedOptionId === opt.id"
+                                    class="text-[10px] px-1.5 py-0.5 rounded bg-crimson text-white font-bold"
+                                >
+                                    আপনার ভোট
+                                </span>
                             </span>
-                        </span>
-                        <span class="text-xs font-bold text-ink shrink-0">
-                            {{ opt.percent_bn }}
-                            <span class="font-normal text-ink-secondary">({{ opt.votes_count_bn }})</span>
-                        </span>
+                            <span class="text-xs font-bold text-ink shrink-0">
+                                {{ opt.percent_bn }}
+                                <span class="font-normal text-ink-secondary">({{ opt.votes_count_bn }})</span>
+                            </span>
+                        </div>
+                        <div class="h-2.5 rounded-full bg-muted overflow-hidden border border-line/60">
+                            <div
+                                class="h-full rounded-full transition-all duration-500 ease-out"
+                                :class="votedOptionId === opt.id ? 'bg-crimson' : 'bg-nav-charcoal dark:bg-slate-400'"
+                                :style="{ width: `${Math.min(100, Math.max(0, Number(opt.percent) || 0))}%` }"
+                            ></div>
+                        </div>
                     </div>
-                    <div class="h-2.5 rounded-full bg-muted overflow-hidden border border-line/60">
-                        <div
-                            class="h-full rounded-full transition-all duration-500 ease-out"
-                            :class="votedOptionId === opt.id ? 'bg-crimson' : 'bg-nav-charcoal dark:bg-slate-400'"
-                            :style="{ width: `${Math.min(100, Math.max(0, Number(opt.percent) || 0))}%` }"
-                        ></div>
-                    </div>
-                </div>
 
-                <div v-if="localPoll.is_open && !votedOptionId" class="pt-1">
-                    <button
-                        type="button"
-                        @click="showResults = false"
-                        class="text-xs font-semibold text-crimson hover:underline cursor-pointer"
-                    >
-                        ← ভোট দিতে ফিরে যান
-                    </button>
+                    <div v-if="localPoll.is_open && !votedOptionId" class="pt-1">
+                        <button
+                            type="button"
+                            @click="showResults = false"
+                            class="btn-tactile text-xs font-semibold text-crimson hover:underline cursor-pointer"
+                        >
+                            ← ভোট দিতে ফিরে যান
+                        </button>
+                    </div>
                 </div>
-            </div>
+            </Transition>
 
             <!-- Feedback Message -->
             <p

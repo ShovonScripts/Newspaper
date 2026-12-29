@@ -227,6 +227,73 @@ final class BanglaHelper
         return self::formatDateTimeBn($utc);
     }
 
+    public static function roleLabelBn(?string $role): string
+    {
+        return match ($role) {
+            'super_admin' => 'সুপার অ্যাডমিন',
+            'editor' => 'সম্পাদক',
+            'sub_editor' => 'সহ-সম্পাদক',
+            'reporter' => 'প্রতিবেদক',
+            default => (string) ($role ?? ''),
+        };
+    }
+
+    public static function statusLabelBn(?string $status): string
+    {
+        return match ($status) {
+            'published' => 'প্রকাশিত',
+            'draft' => 'খসড়া',
+            'scheduled' => 'শিডিউলড',
+            'archived' => 'আর্কাইভড',
+            'trashed' => 'ট্র্যাশড',
+            default => (string) ($status ?? ''),
+        };
+    }
+
+    public static function adTypeLabelBn(?string $type): string
+    {
+        return match ($type) {
+            'image_banner' => 'ইমেজ ব্যানার',
+            'script' => 'স্ক্রিপ্ট / HTML',
+            default => (string) ($type ?? ''),
+        };
+    }
+
+    public static function deviceLabelBn(?string $device): string
+    {
+        return match ($device) {
+            'all' => 'সব ডিভাইস',
+            'desktop' => 'ডেস্কটপ',
+            'mobile' => 'মোবাইল',
+            default => (string) ($device ?? ''),
+        };
+    }
+
+    public static function adFormatLabelBn(?string $format): string
+    {
+        return match ($format) {
+            'leaderboard' => 'লিডারবোর্ড ব্যানার',
+            'billboard' => 'বিলবোর্ড ব্যানার',
+            'sidebar_rect' => 'সাইডবার বক্স',
+            'inline_banner' => 'সংবাদের মাঝে ব্যানার',
+            'sticky_bottom' => 'স্টিকি বটম ব্যানার',
+            'popup_modal' => 'পপআপ / ইন্টারস্টিশিয়াল',
+            'native_card' => 'স্পন্সরড নেটিভ কার্ড',
+            default => (string) ($format ?? ''),
+        };
+    }
+
+    public static function adScheduleLabelBn(?string $status): string
+    {
+        return match ($status) {
+            'running' => 'চলমান',
+            'upcoming' => 'আসন্ন',
+            'expired' => 'মেয়াদোত্তীর্ণ',
+            'inactive' => 'বন্ধ',
+            default => (string) ($status ?? ''),
+        };
+    }
+
     /**
      * @return array{0:int,1:int,2:int}
      */

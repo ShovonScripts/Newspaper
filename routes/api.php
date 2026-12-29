@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AdApiController;
 use App\Http\Controllers\Api\V1\DistrictApiController;
 use App\Http\Controllers\Api\V1\NewsApiController;
 use App\Http\Controllers\Api\V1\PollApiController;
@@ -33,4 +34,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         ->whereNumber('poll')
         ->middleware([EncryptCookies::class, 'throttle:15,1'])
         ->name('polls.vote');
+
+    Route::post('/ads/{ad}/impression', [AdApiController::class, 'impression'])
+        ->whereNumber('ad')
+        ->middleware('throttle:60,1')
+        ->name('ads.impression');
 });

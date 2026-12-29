@@ -83,6 +83,8 @@
                     @endforeach
                 </div>
             @endif
+
+            @include('components.ad-slot', ['slotKey' => 'home_hero_sidebar'])
         </div>
     </section>
 @endif

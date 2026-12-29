@@ -5,17 +5,65 @@ namespace App\Services;
 use App\Models\Article;
 use App\Models\Category;
 use App\Models\PhotoGallery;
+use App\Models\SiteSetting;
+use App\Support\CacheKeys;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
 
 class SeoSchemaService
 {
+    /**
+     * @return array<string, string|null>
+     */
+    private function settings(): array
+    {
+        try {
+            if (! Schema::hasTable('site_settings')) {
+                return [];
+            }
+
+            return Cache::remember(
+                CacheKeys::SITE_SETTINGS,
+                now()->addHours(24),
+                fn (): array => SiteSetting::query()->pluck('value', 'key')->all()
+            );
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    private function siteName(): string
+    {
+        $settings = $this->settings();
+        $name = trim((string) ($settings['site_name_bn'] ?? ''));
+
+        return $name !== '' ? $name : (string) config('news.brand.name_bn', 'বাংলা মেইল');
+    }
+
+    private function publisherLogoUrl(string $siteUrl): string
+    {
+        $settings = $this->settings();
+        $custom = ltrim((string) ($settings['custom_logo_path'] ?? ''), '/');
+        if ($custom !== '' && is_file(public_path($custom))) {
+            return $siteUrl.'/'.$custom;
+        }
+
+        return $siteUrl.'/images/logo.svg';
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function forHome(): array
     {
-        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
+        $settings = $this->settings();
+        $siteName = $this->siteName();
         $siteUrl = rtrim(url('/'), '/');
-        $description = 'বাংলাদেশ ও বিশ্বের সর্বশেষ সংবাদ, রাজনীতি, অর্থনীতি, খেলাধুলা, বিনোদন ও তথ্য-প্রযুক্তির নির্ভরযোগ্য বাংলা নিউজ পোর্টাল।';
+        $customMetaDesc = trim((string) ($settings['meta_description'] ?? ''));
+        $description = $customMetaDesc !== ''
+            ? $customMetaDesc
+            : 'বাংলাদেশ ও বিশ্বের সর্বশেষ সংবাদ, রাজনীতি, অর্থনীতি, খেলাধুলা, বিনোদন ও তথ্য-প্রযুক্তির নির্ভরযোগ্য বাংলা নিউজ পোর্টাল।';
 
         return [
             'title' => "{$siteName}: আজকের খবর, সর্বশেষ খবর, ব্রেকিং নিউজ, বাংলা নিউজ",
@@ -60,7 +108,7 @@ class SeoSchemaService
      */
     public function forCategory(Category $category): array
     {
-        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
+        $siteName = $this->siteName();
         $title = $category->meta_title ?: "{$category->name_bn} | {$siteName}";
         $description = $category->meta_description ?: "{$category->name_bn} সম্পর্কিত সর্বশেষ সংবাদ ও বিশ্লেষণ পড়ুন {$siteName}-এ।";
         $canonical = url("/{$category->slug}");
@@ -105,7 +153,7 @@ class SeoSchemaService
     public function forArticle(Article $article): array
     {
         $article->loadMissing(['category', 'subcategory', 'author']);
-        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
+        $siteName = $this->siteName();
         $siteUrl = rtrim(url('/'), '/');
         $canonical = url($article->url);
         $title = $article->meta_title ?: $article->title;
@@ -174,7 +222,7 @@ class SeoSchemaService
                         'name' => $siteName,
                         'logo' => [
                             '@type' => 'ImageObject',
-                            'url' => url('/images/logo.svg'),
+                            'url' => $this->publisherLogoUrl($siteUrl),
                         ],
                     ],
                 ],
@@ -193,7 +241,7 @@ class SeoSchemaService
     public function forGallery(PhotoGallery $gallery): array
     {
         $gallery->loadMissing(['category', 'coverMedia', 'items.media']);
-        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
+        $siteName = $this->siteName();
         $siteUrl = rtrim(url('/'), '/');
         $canonical = url($gallery->url);
         $description = $gallery->description
@@ -261,7 +309,7 @@ class SeoSchemaService
      */
     public function forSimplePage(string $title, string $description, string $path): array
     {
-        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
+        $siteName = $this->siteName();
         $siteUrl = rtrim(url('/'), '/');
         $canonical = $siteUrl.'/'.ltrim($path, '/');
 
@@ -312,7 +360,7 @@ class SeoSchemaService
             'url' => "{$siteUrl}/",
             'logo' => [
                 '@type' => 'ImageObject',
-                'url' => "{$siteUrl}/images/logo.svg",
+                'url' => $this->publisherLogoUrl($siteUrl),
             ],
             'sameAs' => [],
         ];

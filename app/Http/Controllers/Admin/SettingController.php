@@ -29,6 +29,7 @@ class SettingController extends Controller
                     'site_name_bn' => ['group' => 'general', 'label' => 'সাইটের বাংলা নাম'],
                     'site_name_en' => ['group' => 'general', 'label' => 'সাইটের ইংরেজি নাম'],
                     'tagline_bn' => ['group' => 'general', 'label' => 'স্লোগান / ট্যাগলাইন'],
+                    'brand_accent_color' => ['group' => 'general', 'label' => 'ব্র্যান্ড প্রাইমারি রঙ (Accent Color)', 'type' => 'color', 'placeholder' => '#D4232A'],
                     'special_box_title' => ['group' => 'general', 'label' => 'বিশেষ আয়োজন বক্সের শিরোনাম', 'placeholder' => 'সালতামামি ২০২৬'],
                     'copyright_bn' => ['group' => 'general', 'label' => 'ফুটার কপিরাইট টেক্সট (ঐচ্ছিক)'],
                 ],
@@ -94,6 +95,9 @@ class SettingController extends Controller
         $validated = $request->validate([
             'settings' => ['required', 'array'],
             'settings.*' => ['nullable', 'string', 'max:2000'],
+            'settings.brand_accent_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+        ], [
+            'settings.brand_accent_color.regex' => 'ব্র্যান্ড রঙ অবশ্যই সঠিক হেক্স কোড হতে হবে (যেমন: #D4232A)।',
         ]);
 
         $keyToGroup = [];
@@ -125,20 +129,63 @@ class SettingController extends Controller
 
     public function uploadBrandAsset(Request $request): RedirectResponse
     {
+        if ($request->boolean('reset_logo')) {
+            SiteSetting::updateOrCreate(
+                ['key' => 'custom_logo_path'],
+                ['group' => 'general', 'value' => '']
+            );
+            Cache::forget(CacheKeys::SITE_SETTINGS);
+            Cache::forget(CacheKeys::HOME_PAYLOAD);
+            ActivityLogger::log('settings.brand_logo_reset', 'কাস্টম লোগো রিসেট করে ডিফল্ট SVG লোগোতে ফিরিয়ে নেওয়া হয়েছে।');
+
+            return back()->with('success', 'ডিফল্ট SVG লোগো পুনরায় চালু হয়েছে।');
+        }
+
         $request->validate([
-            'logo' => ['nullable', 'file', 'max:1024', 'mimes:svg,png'],
+            'logo' => ['nullable', 'file', 'max:1024', 'mimes:svg,png,webp'],
+            'favicon' => ['nullable', 'file', 'max:512', 'mimes:png,ico,svg'],
             'og_banner_strip' => ['nullable', 'file', 'max:1024', 'mimes:png'],
         ]);
 
         if ($request->hasFile('logo')) {
-            $request->file('logo')->move(public_path('images'), 'logo.svg');
+            $ext = strtolower($request->file('logo')->getClientOriginalExtension() ?: 'png');
+            if (! in_array($ext, ['svg', 'png', 'webp'], true)) {
+                $ext = 'png';
+            }
+            $fileName = "custom-logo.{$ext}";
+            $request->file('logo')->move(public_path('images'), $fileName);
+            SiteSetting::updateOrCreate(
+                ['key' => 'custom_logo_path'],
+                ['group' => 'general', 'value' => "images/{$fileName}"]
+            );
+        }
+
+        if ($request->hasFile('favicon')) {
+            $ext = strtolower($request->file('favicon')->getClientOriginalExtension() ?: 'png');
+            if (! in_array($ext, ['png', 'ico', 'svg'], true)) {
+                $ext = 'png';
+            }
+            $fileName = "favicon.{$ext}";
+            $request->file('favicon')->move(public_path('images'), $fileName);
+            SiteSetting::updateOrCreate(
+                ['key' => 'favicon_path'],
+                ['group' => 'general', 'value' => "images/{$fileName}"]
+            );
         }
 
         if ($request->hasFile('og_banner_strip')) {
             $request->file('og_banner_strip')->move(public_path('images'), 'og-banner-strip.png');
+            $ogDir = public_path('cache/img/og-banner');
+            if (is_dir($ogDir)) {
+                foreach (glob($ogDir.'/*.jpg') ?: [] as $cachedFile) {
+                    @unlink($cachedFile);
+                }
+            }
         }
 
-        ActivityLogger::log('settings.brand_assets_updated', 'ব্র্যান্ড লোগো / OG ব্যানার স্ট্রিপ আপডেট করা হয়েছে।');
+        Cache::forget(CacheKeys::SITE_SETTINGS);
+        Cache::forget(CacheKeys::HOME_PAYLOAD);
+        ActivityLogger::log('settings.brand_assets_updated', 'ব্র্যান্ড লোগো / ফেভিকন / OG ব্যানার স্ট্রিপ আপডেট করা হয়েছে।');
 
         return back()->with('success', 'ব্র্যান্ড অ্যাসেট আপডেট হয়েছে।');
     }

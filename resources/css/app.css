@@ -36,6 +36,9 @@
     --text-secondary: #4B5563;
     --border-subtle: #E5E7EB;
     --article-font-size: 19px;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .dark {
@@ -172,19 +175,146 @@
     margin: 1.2rem 0;
 }
 
-/* Progressive dropdown menu (hover + keyboard focus) */
+/* Tactile button press feedback & GPU-only transitions */
+.btn-tactile {
+    transition: transform 150ms var(--ease-out), background-color 180ms ease, border-color 180ms ease, color 180ms ease, opacity 180ms ease;
+}
+
+.btn-tactile:active {
+    transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .ad-banner-link img {
+        transition: transform 220ms var(--ease-out), opacity 180ms ease;
+    }
+
+    .ad-banner-link:hover img {
+        transform: scale(1.01);
+        opacity: 0.96;
+    }
+}
+
+/* Progressive dropdown menu (hover + keyboard focus, origin-aware) */
 .nav-dropdown:hover > .nav-dropdown-menu,
 .nav-dropdown:focus-within > .nav-dropdown-menu {
     opacity: 1;
     visibility: visible;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
 }
 
 .nav-dropdown-menu {
     opacity: 0;
     visibility: hidden;
-    transform: translateY(4px);
-    transition: opacity 150ms ease, transform 150ms ease, visibility 150ms ease;
+    transform-origin: top left;
+    transform: translateY(4px) scale(0.97);
+    transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out), visibility 180ms ease;
+}
+
+/* Vue Transitions: morphing icons, buttons, panels, popovers, drawers & modals */
+.icon-morph-enter-active,
+.icon-morph-leave-active {
+    transition: transform 180ms var(--ease-out), opacity 180ms var(--ease-out), filter 180ms var(--ease-out);
+}
+.icon-morph-enter-from {
+    opacity: 0;
+    transform: rotate(-30deg) scale(0.84);
+    filter: blur(2px);
+}
+.icon-morph-leave-to {
+    opacity: 0;
+    transform: rotate(30deg) scale(0.84);
+    filter: blur(2px);
+}
+
+.morph-btn-enter-active,
+.morph-btn-leave-active {
+    transition: transform 180ms var(--ease-out), opacity 180ms var(--ease-out), filter 180ms var(--ease-out);
+}
+.morph-btn-enter-from,
+.morph-btn-leave-to {
+    opacity: 0;
+    transform: scale(0.94);
+    filter: blur(2px);
+}
+
+.morph-panel-enter-active,
+.morph-panel-leave-active {
+    transition: transform 200ms var(--ease-out), opacity 200ms var(--ease-out), filter 200ms var(--ease-out);
+}
+.morph-panel-enter-from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+    filter: blur(2px);
+}
+.morph-panel-leave-to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.99);
+    filter: blur(2px);
+}
+
+.popover-pop-enter-active,
+.popover-pop-leave-active {
+    transform-origin: top center;
+    transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+.popover-pop-enter-from,
+.popover-pop-leave-to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+}
+
+.backdrop-fade-enter-active,
+.backdrop-fade-leave-active {
+    transition: opacity 220ms var(--ease-out);
+}
+.backdrop-fade-enter-from,
+.backdrop-fade-leave-to {
+    opacity: 0;
+}
+
+.drawer-left-enter-active,
+.drawer-left-leave-active {
+    transition: transform 280ms var(--ease-drawer);
+}
+.drawer-left-enter-from,
+.drawer-left-leave-to {
+    transform: translateX(-100%);
+}
+
+.modal-pop-enter-active,
+.modal-pop-leave-active {
+    transform-origin: center;
+    transition: transform 220ms var(--ease-out), opacity 220ms var(--ease-out);
+}
+.modal-pop-enter-from,
+.modal-pop-leave-to {
+    opacity: 0;
+    transform: scale(0.95);
+}
+
+.fab-pop-enter-active,
+.fab-pop-leave-active {
+    transition: transform 200ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+.fab-pop-enter-from,
+.fab-pop-leave-to {
+    opacity: 0;
+    transform: translateY(12px) scale(0.92);
+}
+
+.sticky-bar-enter-active,
+.sticky-bar-leave-active {
+    transition: transform 240ms var(--ease-out), opacity 240ms var(--ease-out);
+}
+.sticky-bar-enter-from,
+.sticky-bar-leave-to {
+    opacity: 0;
+    transform: translateY(100%);
+}
+
+.tab-slider-pill {
+    transition: transform 220ms var(--ease-in-out), background-color 220ms ease;
 }
 
 /* Subtle scrollbar for editorial special highlight box & trending strip */
@@ -226,6 +356,35 @@
 @media (prefers-reduced-motion: reduce) {
     .ticker-track {
         animation: none;
+    }
+
+    .icon-morph-enter-from,
+    .icon-morph-leave-to,
+    .morph-btn-enter-from,
+    .morph-btn-leave-to,
+    .morph-panel-enter-from,
+    .morph-panel-leave-to,
+    .popover-pop-enter-from,
+    .popover-pop-leave-to,
+    .modal-pop-enter-from,
+    .modal-pop-leave-to,
+    .fab-pop-enter-from,
+    .fab-pop-leave-to,
+    .sticky-bar-enter-from,
+    .sticky-bar-leave-to {
+        transform: none;
+        filter: none;
+    }
+
+    .btn-tactile:active,
+    .nav-dropdown-menu,
+    .drawer-left-enter-from,
+    .drawer-left-leave-to {
+        transform: none;
+    }
+
+    .tab-slider-pill {
+        transition: opacity 160ms ease, background-color 160ms ease;
     }
 }
 

@@ -14,7 +14,7 @@
                 <label class="block text-xs font-bold mb-1">রোল *</label>
                 <select name="role" class="w-full h-9 rounded border border-line bg-surface px-2.5 text-sm">
                     @foreach (['super_admin', 'editor', 'sub_editor', 'reporter'] as $r)
-                        <option value="{{ $r }}" @selected(old('role', $user->role) === $r)>{{ $r }}</option>
+                        <option value="{{ $r }}" @selected(old('role', $user->role) === $r)>{{ \App\Support\BanglaHelper::roleLabelBn($r) }}</option>
                     @endforeach
                 </select>
             </div>

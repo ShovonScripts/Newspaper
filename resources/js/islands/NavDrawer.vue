@@ -1,7 +1,11 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 
 const props = defineProps({
+    brandNameEn: {
+        type: String,
+        default: 'Bangla Mail',
+    },
     categories: {
         type: Object,
         default: () => ({ primary: [], more: [] }),
@@ -19,6 +23,15 @@ const props = defineProps({
 const isOpen = ref(false);
 const expanded = ref({});
 const isDark = ref(false);
+
+const brandParts = computed(() => {
+    const clean = (props.brandNameEn || 'Bangla Mail').trim();
+    const spaceIdx = clean.indexOf(' ');
+    if (spaceIdx === -1) {
+        return { first: clean, rest: '' };
+    }
+    return { first: clean.slice(0, spaceIdx), rest: clean.slice(spaceIdx + 1) };
+});
 
 function open() {
     isDark.value = document.documentElement.classList.contains('dark');
@@ -76,26 +89,29 @@ onBeforeUnmount(() => {
 <template>
     <Teleport to="body">
         <div
-            v-if="isOpen"
+            v-show="isOpen"
             class="fixed inset-0 z-[3000] flex"
             role="dialog"
             aria-modal="true"
             aria-label="সাইড মেনু"
         >
             <!-- Backdrop -->
-            <div class="fixed inset-0 bg-black/50 backdrop-blur-[1px]" @click="close"></div>
+            <Transition name="backdrop-fade">
+                <div v-if="isOpen" class="fixed inset-0 bg-black/50 backdrop-blur-[1px]" @click="close"></div>
+            </Transition>
 
             <!-- Panel -->
-            <aside class="relative z-10 w-[300px] max-w-[85vw] h-full bg-card text-ink shadow-2xl flex flex-col border-r border-line">
+            <Transition name="drawer-left">
+            <aside v-if="isOpen" class="relative z-10 w-[300px] max-w-[85vw] h-full bg-card text-ink shadow-2xl flex flex-col border-r border-line">
                 <div class="flex items-center justify-between px-4 h-14 border-b border-line">
                     <a href="/" class="font-bold text-lg text-ink">
-                        <span class="text-crimson">Bangla</span> Mail
+                        <span class="text-crimson">{{ brandParts.first }}</span><span v-if="brandParts.rest"> {{ brandParts.rest }}</span>
                     </a>
                     <button
                         type="button"
                         @click="close"
                         aria-label="মেনু বন্ধ করুন"
-                        class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-muted text-ink cursor-pointer"
+                        class="btn-tactile w-8 h-8 rounded-full flex items-center justify-center hover:bg-muted text-ink cursor-pointer"
                     >
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -170,9 +186,11 @@ onBeforeUnmount(() => {
                     <button
                         type="button"
                         @click="toggleTheme"
-                        class="w-full py-2 px-3 rounded border border-line bg-muted text-sm font-medium text-ink hover:border-crimson transition-colors cursor-pointer"
+                        class="btn-tactile w-full py-2 px-3 rounded border border-line bg-muted text-sm font-medium text-ink hover:border-crimson cursor-pointer"
                     >
-                        {{ isDark ? 'লাইট মোড চালু করুন' : 'ডার্ক মোড চালু করুন' }}
+                        <Transition name="morph-btn" mode="out-in">
+                            <span :key="isDark ? 'light' : 'dark'">{{ isDark ? 'লাইট মোড চালু করুন' : 'ডার্ক মোড চালু করুন' }}</span>
+                        </Transition>
                     </button>
 
                     <!-- Info Pages -->
@@ -188,6 +206,7 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
             </aside>
+            </Transition>
         </div>
     </Teleport>
 </template>

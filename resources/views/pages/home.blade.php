@@ -3,6 +3,7 @@
 @section('content')
     @include('components.ad-slot', ['slotKey' => 'header_leaderboard'])
     @include('components.trending-bar')
+    @include('components.ad-slot', ['slotKey' => 'home_billboard'])
 
     @if ($leads->isNotEmpty())
         @include('components.home.lead-section')
@@ -22,6 +23,7 @@
 
         @if ($idx === 2)
             @include('components.home.multimedia-prayer-band')
+            @include('components.ad-slot', ['slotKey' => 'home_native_1'])
         @endif
 
         @if ($idx === 4)

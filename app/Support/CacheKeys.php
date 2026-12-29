@@ -52,4 +52,9 @@ final class CacheKeys
     {
         return 'gallery_viewed:'.$galleryId.':'.hash('sha256', $ip);
     }
+
+    public static function adImpressionDedup(int $adId, string $ip): string
+    {
+        return 'ad_imp:'.$adId.':'.hash('sha256', $ip);
+    }
 }

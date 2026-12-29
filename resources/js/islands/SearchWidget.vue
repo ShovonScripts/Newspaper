@@ -163,10 +163,11 @@ onBeforeUnmount(() => {
         </form>
 
         <!-- Suggestions dropdown -->
-        <div
-            v-if="isOpen"
-            class="absolute left-0 right-0 top-full mt-1.5 bg-card border border-line rounded-lg shadow-xl z-50 overflow-hidden"
-        >
+        <Transition name="popover-pop">
+            <div
+                v-if="isOpen"
+                class="absolute left-0 right-0 top-full mt-1.5 bg-card border border-line rounded-lg shadow-xl z-50 overflow-hidden"
+            >
             <div v-if="isLoading" class="px-4 py-3 text-xs text-ink-secondary">খোঁজা হচ্ছে...</div>
             <template v-else-if="suggestions.length">
                 <ul class="divide-y divide-line max-h-[360px] overflow-y-auto editorial-scroll">
@@ -196,6 +197,7 @@ onBeforeUnmount(() => {
             <div v-else class="px-4 py-3 text-xs text-ink-secondary">
                 কোনো সংবাদ পাওয়া যায়নি।
             </div>
-        </div>
+            </div>
+        </Transition>
     </div>
 </template>

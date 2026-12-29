@@ -2,6 +2,14 @@
     $user = auth()->user();
     $isManager = $user?->isEditorialManager() ?? false;
     $isSuper = $user?->hasRole('super_admin') ?? false;
+    $adminBrand = $adminSiteSettings ?? [];
+    $adminSiteNameBn = $adminBrand['site_name_bn'] ?? config('news.brand.name_bn', 'বাংলা মেইল');
+    $adminSiteNameEn = trim((string) ($adminBrand['site_name_en'] ?? 'Bangla Mail'));
+    $adminNameParts = explode(' ', $adminSiteNameEn !== '' ? $adminSiteNameEn : 'Bangla Mail', 2);
+    $rawFavicon = ltrim((string) ($adminBrand['favicon_path'] ?? ''), '/');
+    $adminFaviconUrl = $rawFavicon !== '' && is_file(public_path($rawFavicon)) ? asset($rawFavicon) : null;
+    $rawAccent = trim((string) ($adminBrand['brand_accent_color'] ?? ''));
+    $adminAccent = preg_match('/^#[0-9A-Fa-f]{6}$/', $rawAccent) ? $rawAccent : null;
 @endphp
 <!DOCTYPE html>
 <html lang="bn">
@@ -9,7 +17,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'অ্যাডমিন প্যানেল') | {{ config('news.brand.name_bn', 'বাংলা মেইল') }}</title>
+    <title>@yield('title', 'অ্যাডমিন প্যানেল') | {{ $adminSiteNameBn }}</title>
+    @if ($adminFaviconUrl)
+        <link rel="icon" href="{{ $adminFaviconUrl }}">
+    @endif
+    @if ($adminAccent)
+        <style>:root { --brand-crimson: {{ $adminAccent }}; --brand-crimson-hover: {{ $adminAccent }}; }</style>
+    @endif
     <script>
         (function () {
             try {
@@ -29,7 +43,7 @@
     <aside id="admin-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-nav-charcoal text-white flex flex-col transform -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen transition-transform duration-200">
         <div class="h-14 px-5 border-b border-white/10 flex items-center justify-between">
             <a href="{{ route('admin.dashboard') }}" class="font-bold text-lg tracking-tight">
-                <span class="text-crimson">Bangla</span> Mail
+                <span class="text-crimson">{{ $adminNameParts[0] }}</span>@if (!empty($adminNameParts[1])) {{ $adminNameParts[1] }}@endif
                 <span class="text-[10px] ml-1 px-1.5 py-0.5 rounded bg-white/10 font-normal">CMS</span>
             </a>
             <button type="button" onclick="toggleAdminSidebar(false)" class="lg:hidden text-white/70 hover:text-white cursor-pointer" aria-label="মেনু বন্ধ">✕</button>
@@ -145,7 +159,7 @@
 
                 <a href="{{ route('admin.profile.edit') }}" class="hidden sm:inline text-ink-secondary hover:text-crimson">
                     {{ $user?->name_bn ?: $user?->name }}
-                    <span class="ml-1 px-1.5 py-0.5 rounded bg-crimson/10 text-crimson font-semibold">{{ $user?->role }}</span>
+                    <span class="ml-1 px-1.5 py-0.5 rounded bg-crimson/10 text-crimson font-semibold">{{ \App\Support\BanglaHelper::roleLabelBn($user?->role) }}</span>
                 </a>
 
                 <form action="{{ route('admin.logout') }}" method="POST">

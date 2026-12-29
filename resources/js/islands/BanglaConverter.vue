@@ -182,9 +182,12 @@ async function copyText(side) {
                     <button
                         type="button"
                         @click="copyText('unicode')"
-                        class="text-xs px-2.5 py-1 rounded border border-line hover:border-crimson hover:text-crimson transition-colors cursor-pointer"
+                        class="btn-tactile text-xs px-2.5 py-1 rounded border cursor-pointer"
+                        :class="copiedSide === 'unicode' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-line hover:border-crimson hover:text-crimson'"
                     >
-                        {{ copiedSide === 'unicode' ? 'কপি হয়েছে!' : 'কপি করুন' }}
+                        <Transition name="morph-btn" mode="out-in">
+                            <span :key="copiedSide === 'unicode' ? 'ok' : 'idle'">{{ copiedSide === 'unicode' ? 'কপি হয়েছে!' : 'কপি করুন' }}</span>
+                        </Transition>
                     </button>
                 </div>
                 <textarea
@@ -203,9 +206,12 @@ async function copyText(side) {
                     <button
                         type="button"
                         @click="copyText('bijoy')"
-                        class="text-xs px-2.5 py-1 rounded border border-line hover:border-crimson hover:text-crimson transition-colors cursor-pointer"
+                        class="btn-tactile text-xs px-2.5 py-1 rounded border cursor-pointer"
+                        :class="copiedSide === 'bijoy' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-line hover:border-crimson hover:text-crimson'"
                     >
-                        {{ copiedSide === 'bijoy' ? 'কপি হয়েছে!' : 'কপি করুন' }}
+                        <Transition name="morph-btn" mode="out-in">
+                            <span :key="copiedSide === 'bijoy' ? 'ok' : 'idle'">{{ copiedSide === 'bijoy' ? 'কপি হয়েছে!' : 'কপি করুন' }}</span>
+                        </Transition>
                     </button>
                 </div>
                 <textarea
@@ -223,28 +229,28 @@ async function copyText(side) {
             <button
                 type="button"
                 @click="convertToBijoy"
-                class="px-5 py-2.5 rounded-md bg-crimson text-white text-sm font-bold hover:bg-crimson-hover transition-colors cursor-pointer"
+                class="btn-tactile px-5 py-2.5 rounded-md bg-crimson text-white text-sm font-bold hover:bg-crimson-hover cursor-pointer"
             >
                 ইউনিকোড → বিজয়
             </button>
             <button
                 type="button"
                 @click="convertToUnicode"
-                class="px-5 py-2.5 rounded-md bg-nav-charcoal text-white text-sm font-bold hover:opacity-90 transition-opacity cursor-pointer"
+                class="btn-tactile px-5 py-2.5 rounded-md bg-nav-charcoal text-white text-sm font-bold hover:opacity-90 cursor-pointer"
             >
                 বিজয় → ইউনিকোড
             </button>
             <button
                 type="button"
                 @click="loadSample"
-                class="px-4 py-2.5 rounded-md border border-line bg-card text-sm font-medium text-ink hover:border-crimson hover:text-crimson transition-colors cursor-pointer"
+                class="btn-tactile px-4 py-2.5 rounded-md border border-line bg-card text-sm font-medium text-ink hover:border-crimson hover:text-crimson cursor-pointer"
             >
                 নমুনা টেক্সট
             </button>
             <button
                 type="button"
                 @click="clearAll"
-                class="px-4 py-2.5 rounded-md border border-line bg-muted text-sm font-medium text-ink-secondary hover:text-crimson transition-colors cursor-pointer"
+                class="btn-tactile px-4 py-2.5 rounded-md border border-line bg-muted text-sm font-medium text-ink-secondary hover:text-crimson cursor-pointer"
             >
                 মুছুন
             </button>

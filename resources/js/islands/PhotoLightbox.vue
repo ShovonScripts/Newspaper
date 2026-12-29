@@ -102,14 +102,15 @@ onBeforeUnmount(() => {
 
         <!-- Fullscreen Modal Lightbox -->
         <Teleport to="body">
-            <div
-                v-if="isOpen && activeItem"
-                class="fixed inset-0 z-[5000] bg-black/95 text-white flex flex-col justify-between p-3 sm:p-6"
-                role="dialog"
-                aria-modal="true"
-                :aria-label="galleryTitle || 'ছবিঘর লাইটবক্স'"
-                @click.self="close"
-            >
+            <Transition name="backdrop-fade">
+                <div
+                    v-if="isOpen && activeItem"
+                    class="fixed inset-0 z-[5000] bg-black/95 text-white flex flex-col justify-between p-3 sm:p-6"
+                    role="dialog"
+                    aria-modal="true"
+                    :aria-label="galleryTitle || 'ছবিঘর লাইটবক্স'"
+                    @click.self="close"
+                >
                 <!-- Top Bar -->
                 <div class="flex items-center justify-between gap-4 pb-3 border-b border-white/10">
                     <div class="flex items-center gap-3 min-w-0">
@@ -122,7 +123,7 @@ onBeforeUnmount(() => {
                         type="button"
                         @click="close"
                         aria-label="লাইটবক্স বন্ধ করুন"
-                        class="w-9 h-9 rounded-full bg-white/10 hover:bg-crimson flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                        class="btn-tactile w-9 h-9 rounded-full bg-white/10 hover:bg-crimson flex items-center justify-center cursor-pointer shrink-0"
                     >
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -137,26 +138,28 @@ onBeforeUnmount(() => {
                         type="button"
                         @click="prev"
                         aria-label="পূর্ববর্তী ছবি"
-                        class="absolute left-0 sm:left-2 z-10 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/60 hover:bg-crimson text-white flex items-center justify-center border border-white/20 transition-colors cursor-pointer"
+                        class="btn-tactile absolute left-0 sm:left-2 z-10 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/60 hover:bg-crimson text-white flex items-center justify-center border border-white/20 cursor-pointer"
                     >
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                         </svg>
                     </button>
 
-                    <img
-                        :key="activeItem.id ?? activeIndex"
-                        :src="activeItem.full_url || activeItem.thumb_url"
-                        :alt="activeItem.caption || galleryTitle"
-                        class="max-h-[74vh] max-w-full object-contain rounded shadow-2xl transition-opacity duration-200"
-                    />
+                    <Transition name="modal-pop" mode="out-in">
+                        <img
+                            :key="activeItem.id ?? activeIndex"
+                            :src="activeItem.full_url || activeItem.thumb_url"
+                            :alt="activeItem.caption || galleryTitle"
+                            class="max-h-[74vh] max-w-full object-contain rounded shadow-2xl"
+                        />
+                    </Transition>
 
                     <button
                         v-if="items.length > 1"
                         type="button"
                         @click="next"
                         aria-label="পরবর্তী ছবি"
-                        class="absolute right-0 sm:right-2 z-10 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/60 hover:bg-crimson text-white flex items-center justify-center border border-white/20 transition-colors cursor-pointer"
+                        class="btn-tactile absolute right-0 sm:right-2 z-10 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/60 hover:bg-crimson text-white flex items-center justify-center border border-white/20 cursor-pointer"
                     >
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
@@ -169,7 +172,8 @@ onBeforeUnmount(() => {
                     <p class="text-sm sm:text-base text-white/95 leading-relaxed">{{ activeItem.caption || galleryTitle }}</p>
                     <p v-if="activeItem.credit" class="text-xs text-white/60 mt-1">ছবি: {{ activeItem.credit }}</p>
                 </div>
-            </div>
+                </div>
+            </Transition>
         </Teleport>
     </div>
 </template>
