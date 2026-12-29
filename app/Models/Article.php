@@ -94,6 +94,11 @@ class Article extends Model
         return $this->hasMany(ArticleViewDaily::class);
     }
 
+    public function revisions(): HasMany
+    {
+        return $this->hasMany(ArticleRevision::class)->orderByDesc('id');
+    }
+
     public function scopePublished(Builder $query): Builder
     {
         return $query->where('status', 'published')
