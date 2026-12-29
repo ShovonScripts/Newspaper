@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 64" role="img" aria-label="Bangla Mail">
+  <rect x="0" y="54" width="320" height="3" fill="#D31C23" rx="1.5"/>
+  <text x="160" y="42" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="40" font-weight="700" letter-spacing="-0.5">
+    <tspan fill="#D31C23">Bangla</tspan><tspan fill="#23272F"> Mail</tspan>
+  </text>
+</svg>

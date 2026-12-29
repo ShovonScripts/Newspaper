@@ -1,0 +1,104 @@
+@import 'tailwindcss';
+@import '@fontsource/noto-serif-bengali/400.css';
+@import '@fontsource/noto-serif-bengali/600.css';
+@import '@fontsource/noto-serif-bengali/700.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+@source '../**/*.vue';
+
+/*
+ * Optional: drop a licensed SolaimanLipi font into public/fonts/solaimanlipi.woff2
+ * and uncomment the block below to prioritize it over Noto Serif Bengali.
+ *
+ * @font-face {
+ *     font-family: 'SolaimanLipi';
+ *     src: url('/fonts/solaimanlipi.woff2') format('woff2');
+ *     font-weight: 400;
+ *     font-style: normal;
+ *     font-display: swap;
+ * }
+ */
+
+:root {
+    --bg-surface: #FFFFFF;
+    --bg-card: #FFFFFF;
+    --bg-muted: #F4F5F7;
+    --special-cream: #FFF8EC;
+    --nav-charcoal: #23272F;
+    --brand-crimson: #D31C23;
+    --brand-crimson-hover: #B1161C;
+    --text-primary: #111827;
+    --text-secondary: #4B5563;
+    --border-subtle: #E5E7EB;
+    --article-font-size: 19px;
+}
+
+.dark {
+    --bg-surface: #12151B;
+    --bg-card: #1B2028;
+    --bg-muted: #232834;
+    --special-cream: #242018;
+    --nav-charcoal: #0F1116;
+    --brand-crimson: #E12D35;
+    --brand-crimson-hover: #C82028;
+    --text-primary: #F3F4F6;
+    --text-secondary: #9CA3AF;
+    --border-subtle: #2A303C;
+}
+
+@theme {
+    --font-sans: 'SolaimanLipi', 'Noto Serif Bengali', Arial, sans-serif;
+    --color-surface: var(--bg-surface);
+    --color-card: var(--bg-card);
+    --color-muted: var(--bg-muted);
+    --color-special-cream: var(--special-cream);
+    --color-nav-charcoal: var(--nav-charcoal);
+    --color-crimson: var(--brand-crimson);
+    --color-crimson-hover: var(--brand-crimson-hover);
+    --color-ink: var(--text-primary);
+    --color-ink-secondary: var(--text-secondary);
+    --color-line: var(--border-subtle);
+}
+
+@layer base {
+    html {
+        font-family: 'SolaimanLipi', 'Noto Serif Bengali', Arial, sans-serif;
+        background-color: var(--bg-surface);
+        color: var(--text-primary);
+    }
+
+    body {
+        background-color: var(--bg-surface);
+        color: var(--text-primary);
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+    }
+}
+
+.article-body {
+    font-size: var(--article-font-size, 19px);
+    line-height: 1.75;
+}
+
+@media print {
+    .no-print,
+    header,
+    nav,
+    aside,
+    footer,
+    [data-island="BreakingTicker"],
+    [data-island="BackToTop"],
+    [data-island="ArticleToolbar"] {
+        display: none !important;
+    }
+
+    body {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+    }
+}
