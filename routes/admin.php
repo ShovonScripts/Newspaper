@@ -2,11 +2,14 @@
 
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\AdSlotController;
+use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\ArticleController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CacheController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\CommandCenterController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\EditorialCalendarController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\PhotoGalleryController;
@@ -38,6 +41,14 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::post('/dashboard/quick-action', [DashboardController::class, 'quickAction'])
             ->middleware('role:super_admin,editor')
             ->name('dashboard.quick-action');
+
+        // Global Command Palette Search & Live Newsroom Notifications
+        Route::get('/command-search', [CommandCenterController::class, 'search'])->name('command.search');
+        Route::get('/notifications', [CommandCenterController::class, 'notifications'])->name('notifications');
+
+        // Editorial Publishing Calendar (all staff can view; editor+ can reschedule / quick-create)
+        Route::get('/calendar', [EditorialCalendarController::class, 'index'])->name('calendar.index');
+        Route::get('/calendar/data', [EditorialCalendarController::class, 'data'])->name('calendar.data');
 
         // Personal Profile & Password
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -123,6 +134,13 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::delete('/seo/redirects/{redirect}', [SeoController::class, 'destroyRedirect'])->name('seo.redirects.destroy');
             Route::post('/seo/sitemaps/refresh', [SeoController::class, 'refreshSitemaps'])->name('seo.sitemaps.refresh');
             Route::post('/seo/indexnow/ping', [SeoController::class, 'pingIndexNow'])->name('seo.indexnow.ping');
+
+            // Editorial Calendar Mutations & Newsroom Analytics Center (editor+)
+            Route::post('/calendar/reschedule/{article}', [EditorialCalendarController::class, 'reschedule'])->name('calendar.reschedule');
+            Route::post('/calendar/quick-schedule', [EditorialCalendarController::class, 'quickSchedule'])->name('calendar.quick-schedule');
+            Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
+            Route::get('/analytics/data', [AnalyticsController::class, 'data'])->name('analytics.data');
+            Route::get('/analytics/export', [AnalyticsController::class, 'export'])->name('analytics.export');
         });
 
         // Super Admin only
