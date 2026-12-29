@@ -3,19 +3,20 @@ import { createApp } from 'vue';
 
 /**
  * Registry of lazy-loaded public Vue 3 interactive islands.
- * Components are added in Phases 3–5 matching docs/FRONTEND_SPEC.md.
+ * Additional islands (ArticleToolbar, BangladeshMap, BanglaConverter)
+ * are added in Phases 4–5. See docs/FRONTEND_SPEC.md.
  */
 const islandRegistry = {
-    // ThemeToggle: () => import('./islands/ThemeToggle.vue'),
-    // NavDrawer: () => import('./islands/NavDrawer.vue'),
-    // SearchWidget: () => import('./islands/SearchWidget.vue'),
-    // BreakingTicker: () => import('./islands/BreakingTicker.vue'),
-    // LatestPopularWidget: () => import('./islands/LatestPopularWidget.vue'),
-    // PrayerTimeWidget: () => import('./islands/PrayerTimeWidget.vue'),
-    // ArticleToolbar: () => import('./islands/ArticleToolbar.vue'),
-    // BangladeshMap: () => import('./islands/BangladeshMap.vue'),
-    // BanglaConverter: () => import('./islands/BanglaConverter.vue'),
-    // BackToTop: () => import('./islands/BackToTop.vue'),
+    ThemeToggle: () => import('./islands/ThemeToggle.vue'),
+    NavDrawer: () => import('./islands/NavDrawer.vue'),
+    SearchWidget: () => import('./islands/SearchWidget.vue'),
+    BreakingTicker: () => import('./islands/BreakingTicker.vue'),
+    LatestPopularWidget: () => import('./islands/LatestPopularWidget.vue'),
+    PrayerTimeWidget: () => import('./islands/PrayerTimeWidget.vue'),
+    ArticleToolbar: () => import('./islands/ArticleToolbar.vue'),
+    BangladeshMap: () => import('./islands/BangladeshMap.vue'),
+    BanglaConverter: () => import('./islands/BanglaConverter.vue'),
+    BackToTop: () => import('./islands/BackToTop.vue'),
 };
 
 function parseProps(raw) {

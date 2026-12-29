@@ -1,15 +1,12 @@
 import './bootstrap';
 import { createApp } from 'vue';
 
-/**
- * Registry of lazy-loaded Admin CMS Vue 3 widgets.
- * Components are added in Phase 6 matching docs/FRONTEND_SPEC.md.
- */
 const adminIslandRegistry = {
-    // ArticleEditor: () => import('./admin/ArticleEditor.vue'),
-    // MediaLibraryModal: () => import('./admin/MediaLibraryModal.vue'),
-    // LeadOrderManager: () => import('./admin/LeadOrderManager.vue'),
-    // TagSelector: () => import('./admin/TagSelector.vue'),
+    ArticleEditor: () => import('./admin/ArticleEditor.vue'),
+    MediaLibraryModal: () => import('./admin/MediaLibraryModal.vue'),
+    LeadOrderManager: () => import('./admin/LeadOrderManager.vue'),
+    BreakingSpecialManager: () => import('./admin/BreakingSpecialManager.vue'),
+    TagSelector: () => import('./admin/TagSelector.vue'),
 };
 
 function parseProps(raw) {

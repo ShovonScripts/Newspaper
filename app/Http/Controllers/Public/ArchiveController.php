@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Http\Controllers\Public;
+
+use App\Http\Controllers\Controller;
+use App\Models\Article;
+use App\Models\Category;
+use Carbon\Carbon;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+
+class ArchiveController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $dateInput = trim((string) $request->query('date', ''));
+        $categorySlug = trim((string) $request->query('category', ''));
+        $tz = (string) config('news.brand.display_timezone', 'Asia/Dhaka');
+
+        $selectedCategory = null;
+        if ($categorySlug !== '') {
+            $selectedCategory = Category::query()->active()->where('slug', $categorySlug)->first();
+        }
+
+        $validDate = null;
+        if ($dateInput !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateInput)) {
+            $validDate = $dateInput;
+        }
+
+        $articles = Article::query()
+            ->published()
+            ->with(['category', 'subcategory', 'featuredImage'])
+            ->when($selectedCategory !== null, function (Builder $q) use ($selectedCategory): void {
+                if ($selectedCategory->parent_id !== null) {
+                    $q->where('subcategory_id', $selectedCategory->id);
+                } else {
+                    $q->where('category_id', $selectedCategory->id);
+                }
+            })
+            ->when($validDate !== null, function (Builder $q) use ($validDate, $tz): void {
+                $startUtc = Carbon::createFromFormat('Y-m-d', $validDate, $tz)->startOfDay()->utc();
+                $endUtc = Carbon::createFromFormat('Y-m-d', $validDate, $tz)->endOfDay()->utc();
+                $q->whereBetween('published_at', [$startUtc, $endUtc]);
+            })
+            ->orderByDesc('published_at')
+            ->paginate((int) config('news.pagination.archive', 24))
+            ->withQueryString();
+
+        $categories = Category::query()
+            ->active()
+            ->whereNull('parent_id')
+            ->orderBy('nav_order')
+            ->get(['id', 'name_bn', 'slug']);
+
+        $siteName = (string) config('news.brand.name_bn', 'বাংলা মেইল');
+
+        return view('pages.archive', [
+            'seo' => [
+                'title' => "আর্কাইভ | {$siteName}",
+                'description' => "তারিখ ও বিভাগ অনুযায়ী {$siteName}-এর পুরোনো সংবাদ খুঁজুন।",
+                'canonical' => url('/archive'),
+            ],
+            'articles' => $articles,
+            'categories' => $categories,
+            'selectedDate' => $validDate ?? '',
+            'selectedCategorySlug' => $selectedCategory?->slug ?? '',
+        ]);
+    }
+}

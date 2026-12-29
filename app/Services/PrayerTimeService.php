@@ -132,7 +132,7 @@ class PrayerTimeService
         $isha = $dhuhr + $this->sunAngleHour($lat, $decl, $ishaAngle) / 15.0;
 
         $asrAngle = -$this->darccot($asrFactor + $this->dtan(abs($lat - $decl)));
-        $asr = $dhuhr + $this->sunAngleHour($lat, $decl, -$asrAngle) / 15.0;
+        $asr = $dhuhr + $this->sunAngleHour($lat, $decl, $asrAngle) / 15.0;
 
         return [
             'fajr' => $this->hoursToTime($fajr),

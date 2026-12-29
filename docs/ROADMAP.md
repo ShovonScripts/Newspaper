@@ -68,7 +68,7 @@ Read [AGENTS.md](../AGENTS.md) and the linked specs before starting any phase. U
 ---
 
 ## Phase 3: Public Frontend — Design System, Layout, Homepage & Core Vue Islands
-- **Status:** `[ ] Not Started`
+- **Status:** `[x] Done`
 - **Prerequisites:** Phase 2.
 - **Specs:** [FRONTEND_SPEC.md](FRONTEND_SPEC.md)
 - **Parallelizable Tracks:**
@@ -86,7 +86,7 @@ Read [AGENTS.md](../AGENTS.md) and the linked specs before starting any phase. U
 ---
 
 ## Phase 4: Public Frontend — Article Detail, Listing Pages, Search, Archive & Feeds
-- **Status:** `[ ] Not Started`
+- **Status:** `[x] Done`
 - **Prerequisites:** Phase 3.
 - **Specs:** [BACKEND_SPEC.md](BACKEND_SPEC.md), [FRONTEND_SPEC.md](FRONTEND_SPEC.md)
 - **Tasks:**
@@ -103,7 +103,7 @@ Read [AGENTS.md](../AGENTS.md) and the linked specs before starting any phase. U
 ---
 
 ## Phase 5: Special Utility Pages
-- **Status:** `[ ] Not Started`
+- **Status:** `[x] Done`
 - **Prerequisites:** Phase 3.
 - **Specs:** [FRONTEND_SPEC.md](FRONTEND_SPEC.md), [BACKEND_SPEC.md](BACKEND_SPEC.md)
 - **Tasks:**
@@ -121,7 +121,7 @@ Read [AGENTS.md](../AGENTS.md) and the linked specs before starting any phase. U
 ---
 
 ## Phase 6: Editorial Admin Panel & RBAC
-- **Status:** `[ ] Not Started`
+- **Status:** `[x] Done`
 - **Prerequisites:** Phase 2 (can run in parallel with Phases 4–5 if staffed separately).
 - **Specs:** [BACKEND_SPEC.md](BACKEND_SPEC.md#4-rbac-permission-matrix), [FRONTEND_SPEC.md](FRONTEND_SPEC.md#5-admin-panel-ui-blueprint-resourcesviewsadmin--resourcesjsadmin)
 - **Tasks:**
@@ -136,7 +136,7 @@ Read [AGENTS.md](../AGENTS.md) and the linked specs before starting any phase. U
 ---
 
 ## Phase 7: Testing, Security Audit, Performance & Shared Hosting Release Bundle
-- **Status:** `[ ] Not Started`
+- **Status:** `[x] Done`
 - **Prerequisites:** Phases 4, 5, and 6.
 - **Specs:** [ARCHITECTURE.md](ARCHITECTURE.md#6-security--hardening-baseline)
 - **Tasks:**

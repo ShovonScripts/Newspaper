@@ -92,6 +92,13 @@ class PublicApiV1Test extends TestCase
                 'next_prayer' => ['key', 'name_bn', 'starts_at'],
                 'times' => [['key', 'name_bn', 'time_bn', 'time_24']],
             ]);
+
+        $times = collect($response->json('times'))->pluck('time_24', 'key');
+        $this->assertLessThan($times['sunrise'], $times['fajr']);
+        $this->assertLessThan($times['dhuhr'], $times['sunrise']);
+        $this->assertLessThan($times['asr'], $times['dhuhr']);
+        $this->assertLessThan($times['maghrib'], $times['asr']);
+        $this->assertLessThan($times['isha'], $times['maghrib']);
     }
 
     public function test_view_tracking_increments_once_per_ip_and_rejects_draft(): void

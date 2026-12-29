@@ -1,0 +1,112 @@
+<?php
+
+use App\Http\Controllers\Admin\ActivityLogController;
+use App\Http\Controllers\Admin\AdSlotController;
+use App\Http\Controllers\Admin\ArticleController;
+use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\CacheController;
+use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\MediaController;
+use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\SystemToolsController;
+use App\Http\Controllers\Admin\TagController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\VideoController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('admin')->name('admin.')->group(function (): void {
+    // Guest Authentication Routes
+    Route::middleware('guest')->group(function (): void {
+        Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+        Route::post('/login', [AuthController::class, 'login'])
+            ->middleware('throttle:5,1')
+            ->name('login.store');
+    });
+
+    // Authenticated Admin Routes
+    Route::middleware(['auth', 'active_user'])->group(function (): void {
+        Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+        Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+
+        // Personal Profile & Password
+        Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+        Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+        Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+
+        // Inline article search for ArticleEditor ("আরও পড়ুন")
+        Route::get('/articles/search-inline', [ArticleController::class, 'searchInline'])->name('articles.search-inline');
+
+        // Lead, Breaking & Special managers + Bulk/Quick actions (editor+)
+        Route::middleware('role:super_admin,editor')->group(function (): void {
+            Route::get('/articles/leads', [ArticleController::class, 'leads'])->name('articles.leads');
+            Route::put('/articles/leads', [ArticleController::class, 'updateLeads'])->name('articles.leads.update');
+            Route::get('/articles/breaking', [ArticleController::class, 'breakingManager'])->name('articles.breaking');
+            Route::put('/articles/breaking', [ArticleController::class, 'updateBreaking'])->name('articles.breaking.update');
+            Route::put('/articles/special', [ArticleController::class, 'updateSpecial'])->name('articles.special.update');
+            Route::post('/articles/bulk', [ArticleController::class, 'bulk'])->name('articles.bulk');
+            Route::post('/articles/{article}/toggle', [ArticleController::class, 'toggleFlag'])->name('articles.toggle');
+            Route::post('/articles/{article}/duplicate', [ArticleController::class, 'duplicate'])->name('articles.duplicate');
+            Route::post('/articles/{id}/restore', [ArticleController::class, 'restore'])
+                ->whereNumber('id')
+                ->name('articles.restore');
+        });
+
+        // Draft/Scheduled Article Preview (policy enforced in controller)
+        Route::get('/articles/{article}/preview', [ArticleController::class, 'preview'])->name('articles.preview');
+
+        // Articles CRUD (fine-grained RBAC enforced in controller + ArticlePolicy)
+        Route::resource('articles', ArticleController::class)->except(['show']);
+
+        // Media library (all staff can list, upload & update metadata; editor+ can delete)
+        Route::get('/media', [MediaController::class, 'index'])->name('media.index');
+        Route::post('/media', [MediaController::class, 'store'])->name('media.store');
+        Route::put('/media/{media}', [MediaController::class, 'update'])->name('media.update');
+        Route::delete('/media/{media}', [MediaController::class, 'destroy'])
+            ->middleware('role:super_admin,editor')
+            ->name('media.destroy');
+
+        // Tags (JSON search open to all staff for TagSelector; mutations editor+)
+        Route::get('/tags', [TagController::class, 'index'])->name('tags.index');
+        Route::middleware('role:super_admin,editor')->group(function (): void {
+            Route::post('/tags', [TagController::class, 'store'])->name('tags.store');
+            Route::put('/tags/{tag}', [TagController::class, 'update'])->name('tags.update');
+            Route::post('/tags/{tag}/toggle-trending', [TagController::class, 'toggleTrending'])->name('tags.toggle-trending');
+            Route::delete('/tags/{tag}', [TagController::class, 'destroy'])->name('tags.destroy');
+
+            Route::post('/categories/{category}/toggle', [CategoryController::class, 'toggle'])->name('categories.toggle');
+            Route::resource('categories', CategoryController::class)->except(['show']);
+
+            Route::post('/videos/{video}/toggle', [VideoController::class, 'toggle'])->name('videos.toggle');
+            Route::resource('videos', VideoController::class)->except(['show']);
+
+            Route::post('/ads/{ad}/toggle', [AdSlotController::class, 'toggle'])->name('ads.toggle');
+            Route::resource('ads', AdSlotController::class)->except(['show']);
+
+            Route::post('/pages/{page}/toggle', [PageController::class, 'toggle'])->name('pages.toggle');
+            Route::resource('pages', PageController::class)->except(['show']);
+
+            Route::post('/cache/clear', [CacheController::class, 'clear'])->name('cache.clear');
+            Route::post('/system/run-scheduler', [SystemToolsController::class, 'runScheduler'])->name('system.run-scheduler');
+        });
+
+        // Super Admin only
+        Route::middleware('role:super_admin')->group(function (): void {
+            Route::delete('/articles/{id}/force', [ArticleController::class, 'forceDelete'])
+                ->whereNumber('id')
+                ->name('articles.force-delete');
+
+            Route::post('/users/{user}/toggle', [UserController::class, 'toggle'])->name('users.toggle');
+            Route::resource('users', UserController::class)->except(['show']);
+
+            Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
+            Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+            Route::post('/settings/brand-assets', [SettingController::class, 'uploadBrandAsset'])->name('settings.brand-assets');
+
+            Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+            Route::post('/system/clear-image-cache', [SystemToolsController::class, 'clearImageCache'])->name('system.clear-image-cache');
+        });
+    });
+});

@@ -1,0 +1,619 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Article;
+use App\Models\Category;
+use App\Models\District;
+use App\Models\SiteSetting;
+use App\Models\User;
+use App\Services\ArticleService;
+use App\Services\SeoSchemaService;
+use App\Support\ActivityLogger;
+use App\Support\CacheKeys;
+use App\Support\HtmlSanitizer;
+use Carbon\Carbon;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+class ArticleController extends Controller
+{
+    public function __construct(
+        private readonly HtmlSanitizer $sanitizer,
+        private readonly ArticleService $articleService,
+        private readonly SeoSchemaService $seoSchemaService
+    ) {}
+
+    public function index(Request $request): View
+    {
+        $status = trim((string) $request->query('status', ''));
+        $categoryId = (int) $request->query('category_id', 0);
+        $authorId = (int) $request->query('author_id', 0);
+        $flag = trim((string) $request->query('flag', ''));
+        $sort = trim((string) $request->query('sort', 'latest'));
+        $trashed = $request->boolean('trashed');
+        $q = trim((string) $request->query('q', ''));
+
+        $query = $trashed ? Article::onlyTrashed() : Article::query();
+
+        $articles = $query
+            ->with(['category', 'subcategory', 'author', 'featuredImage'])
+            ->when(! $trashed && $status !== '', fn ($qb) => $qb->where('status', $status))
+            ->when($categoryId > 0, fn ($qb) => $qb->where('category_id', $categoryId))
+            ->when($authorId > 0, fn ($qb) => $qb->where('author_id', $authorId))
+            ->when($flag === 'lead', fn ($qb) => $qb->where('is_lead', true))
+            ->when($flag === 'breaking', fn ($qb) => $qb->where('is_breaking', true))
+            ->when($flag === 'special', fn ($qb) => $qb->where('is_special', true))
+            ->when($q !== '', fn ($qb) => $qb->where('title', 'like', "%{$q}%"))
+            ->when(
+                $sort === 'views',
+                fn ($qb) => $qb->orderByDesc('view_count'),
+                fn ($qb) => $qb->orderByDesc('id')
+            )
+            ->paginate(20)
+            ->withQueryString();
+
+        $counts = [
+            'all' => Article::query()->count(),
+            'published' => Article::query()->where('status', 'published')->count(),
+            'draft' => Article::query()->where('status', 'draft')->count(),
+            'scheduled' => Article::query()->where('status', 'scheduled')->count(),
+            'trashed' => Article::onlyTrashed()->count(),
+        ];
+
+        $categories = Category::query()->whereNull('parent_id')->orderBy('nav_order')->get(['id', 'name_bn']);
+        $authors = User::query()->orderBy('name')->get(['id', 'name', 'name_bn']);
+
+        return view('admin.articles.index', [
+            'articles' => $articles,
+            'categories' => $categories,
+            'authors' => $authors,
+            'counts' => $counts,
+            'filters' => compact('status', 'categoryId', 'authorId', 'flag', 'sort', 'trashed', 'q'),
+        ]);
+    }
+
+    public function create(Request $request): View
+    {
+        return view('admin.articles.form', $this->formData(new Article([
+            'status' => 'draft',
+            'author_id' => $request->user()->id,
+            'reporter_name' => $request->user()->designation_bn ?: $request->user()->name_bn,
+        ]), $request->user()));
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $canPublish = $user->can('publish', Article::class);
+
+        $data = $this->validateArticle($request);
+        $this->enforcePublishPermissions($request, $canPublish, $data);
+
+        $data['body_html'] = $this->sanitizer->clean($data['body_html']);
+        $data['slug'] = Str::limit(Str::slug($data['title']), 280, '') ?: 'news-'.time();
+        $data['author_id'] = $canPublish && ! empty($data['author_id'])
+            ? (int) $data['author_id']
+            : $user->id;
+        $data['published_at'] = $this->resolvePublishedAt($data['status'], $data['published_at'] ?? null);
+
+        $tagIds = $data['tag_ids'] ?? [];
+        unset($data['tag_ids']);
+
+        $article = Article::create($data);
+        $article->tags()->sync($tagIds);
+
+        ActivityLogger::log('article.created', "নতুন সংবাদ তৈরি ({$article->status}): {$article->title}", $article);
+
+        return redirect()
+            ->route('admin.articles.edit', $article)
+            ->with('success', 'সংবাদ সফলভাবে সংরক্ষণ করা হয়েছে।');
+    }
+
+    public function edit(Request $request, Article $article): View
+    {
+        $this->authorize('update', $article);
+        $article->load(['tags', 'featuredImage']);
+
+        return view('admin.articles.form', $this->formData($article, $request->user()));
+    }
+
+    public function update(Request $request, Article $article): RedirectResponse
+    {
+        $this->authorize('update', $article);
+
+        $user = $request->user();
+        $canPublish = $user->can('publish', Article::class);
+
+        $data = $this->validateArticle($request);
+        $this->enforcePublishPermissions($request, $canPublish, $data, $article);
+
+        $data['body_html'] = $this->sanitizer->clean($data['body_html']);
+        $data['slug'] = Str::limit(Str::slug($data['title']), 280, '') ?: $article->slug;
+        if (! $canPublish) {
+            unset($data['author_id']);
+        }
+        $data['published_at'] = $this->resolvePublishedAt(
+            $data['status'],
+            $data['published_at'] ?? null,
+            $article->published_at
+        );
+
+        $tagIds = $data['tag_ids'] ?? [];
+        unset($data['tag_ids']);
+
+        $article->update($data);
+        $article->tags()->sync($tagIds);
+
+        ActivityLogger::log('article.updated', "সংবাদ আপডেট ({$article->status}): {$article->title}", $article);
+
+        return redirect()
+            ->route('admin.articles.edit', $article)
+            ->with('success', 'সংবাদ সফলভাবে আপডেট করা হয়েছে।');
+    }
+
+    public function destroy(Article $article): RedirectResponse
+    {
+        $this->authorize('delete', $article);
+        $title = $article->title;
+        $article->delete();
+
+        ActivityLogger::log('article.trashed', "সংবাদ ট্র্যাশে পাঠানো হয়েছে: {$title}", $article);
+
+        return redirect()
+            ->route('admin.articles.index')
+            ->with('success', 'সংবাদটি ট্র্যাশে পাঠানো হয়েছে।');
+    }
+
+    public function restore(int $id): RedirectResponse
+    {
+        $article = Article::onlyTrashed()->findOrFail($id);
+        $article->restore();
+
+        ActivityLogger::log('article.restored', "সংবাদ পুনরুদ্ধার করা হয়েছে: {$article->title}", $article);
+
+        return back()->with('success', 'সংবাদটি সফলভাবে পুনরুদ্ধার করা হয়েছে।');
+    }
+
+    public function forceDelete(int $id): RedirectResponse
+    {
+        $article = Article::onlyTrashed()->findOrFail($id);
+        $title = $article->title;
+        $article->tags()->detach();
+        $article->forceDelete();
+
+        ActivityLogger::log('article.force_deleted', "সংবাদ স্থায়ীভাবে মুছে ফেলা হয়েছে: {$title}");
+
+        return back()->with('success', 'সংবাদটি স্থায়ীভাবে মুছে ফেলা হয়েছে।');
+    }
+
+    public function bulk(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'action' => ['required', Rule::in(['publish', 'draft', 'archive', 'trash'])],
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:articles,id'],
+        ]);
+
+        $ids = array_unique($validated['ids']);
+        $action = $validated['action'];
+
+        $articles = Article::query()->whereIn('id', $ids)->get();
+        foreach ($articles as $article) {
+            match ($action) {
+                'publish' => $article->update([
+                    'status' => 'published',
+                    'published_at' => $article->published_at ?? now('UTC'),
+                ]),
+                'draft' => $article->update(['status' => 'draft']),
+                'archive' => $article->update(['status' => 'archived']),
+                'trash' => $article->delete(),
+            };
+        }
+
+        ActivityLogger::log('article.bulk', "বাল্ক অ্যাকশন ({$action}) সম্পন্ন হয়েছে: ".count($articles).'টি সংবাদ।', null, ['ids' => $ids]);
+
+        return back()->with('success', count($articles).'টি সংবাদে অ্যাকশন সম্পন্ন হয়েছে।');
+    }
+
+    public function toggleFlag(Request $request, Article $article): RedirectResponse
+    {
+        $field = $request->validate([
+            'field' => ['required', Rule::in(['is_breaking', 'is_special', 'status'])],
+        ])['field'];
+
+        if ($field === 'status') {
+            $nextStatus = $article->status === 'published' ? 'draft' : 'published';
+            $article->update([
+                'status' => $nextStatus,
+                'published_at' => $nextStatus === 'published' ? ($article->published_at ?? now('UTC')) : $article->published_at,
+            ]);
+            ActivityLogger::log('article.toggled', "স্ট্যাটাস পরিবর্তন ({$nextStatus}): {$article->title}", $article);
+        } else {
+            $article->update([$field => ! $article->{$field}]);
+            ActivityLogger::log('article.toggled', "{$field} টগল করা হয়েছে: {$article->title}", $article);
+        }
+
+        return back()->with('success', 'সংবাদের অবস্থা আপডেট হয়েছে।');
+    }
+
+    public function duplicate(Request $request, Article $article): RedirectResponse
+    {
+        $article->load('tags');
+        $copy = $article->replicate(['view_count', 'is_lead', 'lead_position', 'is_breaking', 'is_special', 'published_at']);
+        $copy->title = $article->title.' (কপি)';
+        $copy->slug = $article->slug.'-copy-'.time();
+        $copy->status = 'draft';
+        $copy->is_lead = false;
+        $copy->lead_position = null;
+        $copy->is_breaking = false;
+        $copy->is_special = false;
+        $copy->view_count = 0;
+        $copy->published_at = null;
+        $copy->author_id = $request->user()->id;
+        $copy->save();
+        $copy->tags()->sync($article->tags->pluck('id')->all());
+
+        ActivityLogger::log('article.duplicated', "সংবাদ ডুপ্লিকেট করা হয়েছে: {$copy->title}", $copy);
+
+        return redirect()
+            ->route('admin.articles.edit', $copy)
+            ->with('success', 'খসড়া কপি তৈরি হয়েছে। এখন সম্পাদনা করুন।');
+    }
+
+    public function preview(Request $request, Article $article): View
+    {
+        if (! $request->user()->can('update', $article) && ! $request->user()->can('publish', Article::class)) {
+            abort(403);
+        }
+
+        $article->load(['category', 'subcategory', 'author', 'district.division', 'featuredImage', 'tags']);
+
+        $related = $this->articleService->getRelated($article, 10);
+        $latestSummaries = $this->articleService->getLatest(5)
+            ->map(fn ($item) => $this->articleService->formatSummary($item))
+            ->values()
+            ->all();
+        $popularSummaries = $this->articleService->getPopular('24h', 5)
+            ->map(fn ($item) => $this->articleService->formatSummary($item))
+            ->values()
+            ->all();
+
+        $seo = $this->seoSchemaService->forArticle($article);
+        $seo['title'] = '[প্রিভিউ] '.$seo['title'];
+
+        return view('pages.article', [
+            'seo' => $seo,
+            'article' => $article,
+            'related' => $related,
+            'latestSummaries' => $latestSummaries,
+            'popularSummaries' => $popularSummaries,
+            'isPreview' => true,
+        ]);
+    }
+
+    public function leads(): View
+    {
+        $leads = Article::query()
+            ->published()
+            ->leads()
+            ->with(['category', 'featuredImage'])
+            ->whereNotNull('lead_position')
+            ->whereBetween('lead_position', [1, 8])
+            ->orderBy('lead_position')
+            ->get()
+            ->map(fn (Article $a) => [
+                'id' => $a->id,
+                'title' => $a->title,
+                'lead_position' => $a->lead_position,
+                'category_bn' => $a->category?->name_bn,
+                'image_thumb' => $a->featuredImage?->path ? "/img/resize/thumb_sm/{$a->featuredImage->path}" : '/images/placeholder-16x9.jpg',
+            ])
+            ->values();
+
+        return view('admin.articles.leads', ['leads' => $leads]);
+    }
+
+    public function updateLeads(Request $request): RedirectResponse
+    {
+        $this->authorize('manageLeads', Article::class);
+
+        $validated = $request->validate([
+            'lead_ids' => ['nullable', 'array', 'max:8'],
+            'lead_ids.*' => ['nullable', 'integer', 'exists:articles,id'],
+        ]);
+
+        $orderedIds = collect($validated['lead_ids'] ?? [])
+            ->filter(fn ($id) => ! empty($id))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        DB::transaction(function () use ($orderedIds): void {
+            DB::table('articles')
+                ->where('is_lead', true)
+                ->update(['is_lead' => false, 'lead_position' => null]);
+
+            foreach ($orderedIds as $idx => $articleId) {
+                DB::table('articles')
+                    ->where('id', $articleId)
+                    ->update(['is_lead' => true, 'lead_position' => $idx + 1]);
+            }
+        });
+
+        Cache::forget(CacheKeys::HOME_PAYLOAD);
+        ActivityLogger::log('leads.updated', 'হোমপেজের লিড ক্রম আপডেট করা হয়েছে।', null, ['lead_ids' => $orderedIds]);
+
+        return redirect()
+            ->route('admin.articles.leads')
+            ->with('success', 'হোমপেজের লিড ক্রম সফলভাবে আপডেট হয়েছে।');
+    }
+
+    public function breakingManager(): View
+    {
+        $mapItem = fn (Article $a) => [
+            'id' => $a->id,
+            'title' => $a->title,
+            'category_bn' => $a->category?->name_bn,
+            'image_thumb' => $a->featuredImage?->path ? "/img/resize/thumb_sm/{$a->featuredImage->path}" : '/images/placeholder-16x9.jpg',
+        ];
+
+        $breaking = Article::query()
+            ->published()
+            ->where('is_breaking', true)
+            ->with(['category', 'featuredImage'])
+            ->orderByDesc('published_at')
+            ->limit(15)
+            ->get()
+            ->map($mapItem)
+            ->values();
+
+        $special = Article::query()
+            ->published()
+            ->where('is_special', true)
+            ->with(['category', 'featuredImage'])
+            ->orderByDesc('published_at')
+            ->limit(15)
+            ->get()
+            ->map($mapItem)
+            ->values();
+
+        $specialTitle = (string) SiteSetting::getValue('special_box_title', 'সালতামামি ২০২৬');
+
+        return view('admin.articles.breaking', [
+            'managerProps' => [
+                'initialBreaking' => $breaking,
+                'initialSpecial' => $special,
+                'initialSpecialTitle' => $specialTitle,
+                'breakingAction' => route('admin.articles.breaking.update'),
+                'specialAction' => route('admin.articles.special.update'),
+            ],
+        ]);
+    }
+
+    public function updateBreaking(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'article_ids' => ['nullable', 'array', 'max:20'],
+            'article_ids.*' => ['integer', 'exists:articles,id'],
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['article_ids'] ?? [])));
+
+        DB::transaction(function () use ($ids): void {
+            DB::table('articles')->where('is_breaking', true)->update(['is_breaking' => false]);
+            if ($ids !== []) {
+                DB::table('articles')->whereIn('id', $ids)->update(['is_breaking' => true]);
+            }
+        });
+
+        Cache::forget(CacheKeys::BREAKING_LATEST);
+        Cache::forget(CacheKeys::HOME_PAYLOAD);
+        ActivityLogger::log('breaking.updated', 'ব্রেকিং নিউজ টিকার তালিকা আপডেট করা হয়েছে।', null, ['count' => count($ids)]);
+
+        return back()->with('success', 'ব্রেকিং নিউজ টিকার সফলভাবে আপডেট হয়েছে।');
+    }
+
+    public function updateSpecial(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'special_box_title' => ['required', 'string', 'max:100'],
+            'article_ids' => ['nullable', 'array', 'max:20'],
+            'article_ids.*' => ['integer', 'exists:articles,id'],
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['article_ids'] ?? [])));
+
+        SiteSetting::updateOrCreate(
+            ['key' => 'special_box_title'],
+            ['group' => 'general', 'value' => $validated['special_box_title']]
+        );
+
+        DB::transaction(function () use ($ids): void {
+            DB::table('articles')->where('is_special', true)->update(['is_special' => false]);
+            if ($ids !== []) {
+                DB::table('articles')->whereIn('id', $ids)->update(['is_special' => true]);
+            }
+        });
+
+        Cache::forget(CacheKeys::SITE_SETTINGS);
+        Cache::forget(CacheKeys::HOME_PAYLOAD);
+        ActivityLogger::log('special.updated', 'বিশেষ আয়োজন বক্স আপডেট করা হয়েছে।', null, ['title' => $validated['special_box_title'], 'count' => count($ids)]);
+
+        return back()->with('success', 'বিশেষ আয়োজন বক্স সফলভাবে আপডেট হয়েছে।');
+    }
+
+    public function searchInline(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        $items = Article::query()
+            ->published()
+            ->with(['category', 'subcategory', 'featuredImage'])
+            ->when($q !== '', fn ($query) => $query->where('title', 'like', "%{$q}%"))
+            ->orderByDesc('published_at')
+            ->limit(10)
+            ->get()
+            ->map(fn (Article $a) => [
+                'id' => $a->id,
+                'title' => $a->title,
+                'url' => $a->url,
+                'category_bn' => $a->category?->name_bn,
+                'image_thumb' => $a->featuredImage?->path ? "/img/resize/thumb_sm/{$a->featuredImage->path}" : '/images/placeholder-16x9.jpg',
+            ]);
+
+        return response()->json(['items' => $items]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateArticle(Request $request): array
+    {
+        return $request->validate([
+            'category_id' => ['required', 'integer', 'exists:categories,id'],
+            'subcategory_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'author_id' => ['nullable', 'integer', 'exists:users,id'],
+            'district_id' => ['nullable', 'integer', 'exists:districts,id'],
+            'featured_image_id' => ['nullable', 'integer', 'exists:media,id'],
+            'kicker' => ['nullable', 'string', 'max:120'],
+            'title' => ['required', 'string', 'max:300'],
+            'excerpt' => ['nullable', 'string', 'max:1000'],
+            'body_html' => ['required', 'string'],
+            'image_caption' => ['nullable', 'string', 'max:350'],
+            'reporter_name' => ['nullable', 'string', 'max:120'],
+            'reporter_initials' => ['nullable', 'string', 'max:30'],
+            'status' => ['nullable', Rule::in(['draft', 'scheduled', 'published', 'archived'])],
+            'is_lead' => ['nullable', 'boolean'],
+            'lead_position' => ['nullable', 'integer', 'between:1,8'],
+            'is_breaking' => ['nullable', 'boolean'],
+            'is_special' => ['nullable', 'boolean'],
+            'special_group' => ['nullable', 'string', 'max:100'],
+            'published_at' => ['nullable', 'string'],
+            'meta_title' => ['nullable', 'string', 'max:180'],
+            'meta_description' => ['nullable', 'string', 'max:300'],
+            'tag_ids' => ['nullable', 'array'],
+            'tag_ids.*' => ['integer', 'exists:tags,id'],
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function enforcePublishPermissions(Request $request, bool $canPublish, array &$data, ?Article $existing = null): void
+    {
+        $requestedStatus = $data['status'] ?? ($existing?->status ?? 'draft');
+        $requestedLead = $request->boolean('is_lead');
+        $requestedBreaking = $request->boolean('is_breaking');
+        $requestedSpecial = $request->boolean('is_special');
+
+        if (! $canPublish) {
+            if (in_array($requestedStatus, ['published', 'scheduled', 'archived'], true) && $requestedStatus !== $existing?->status) {
+                abort(403, 'You do not have permission to publish or schedule articles.');
+            }
+            if (($requestedLead && ! $existing?->is_lead) || ($requestedBreaking && ! $existing?->is_breaking) || ($requestedSpecial && ! $existing?->is_special)) {
+                abort(403, 'You do not have permission to set lead, breaking, or special flags.');
+            }
+
+            $data['status'] = $existing?->status ?? 'draft';
+            $data['is_lead'] = $existing?->is_lead ?? false;
+            $data['lead_position'] = $existing?->lead_position;
+            $data['is_breaking'] = $existing?->is_breaking ?? false;
+            $data['is_special'] = $existing?->is_special ?? false;
+
+            return;
+        }
+
+        $data['status'] = $requestedStatus;
+        $data['is_lead'] = $requestedLead;
+        $data['lead_position'] = $requestedLead ? ($data['lead_position'] ?? null) : null;
+        $data['is_breaking'] = $requestedBreaking;
+        $data['is_special'] = $requestedSpecial;
+    }
+
+    private function resolvePublishedAt(string $status, ?string $input, ?Carbon $existing = null): ?Carbon
+    {
+        $tz = (string) config('news.brand.display_timezone', 'Asia/Dhaka');
+
+        if (! empty($input)) {
+            return Carbon::parse($input, $tz)->utc();
+        }
+
+        if ($status === 'published') {
+            return $existing ?? now('UTC');
+        }
+
+        return $existing;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formData(Article $article, User $user): array
+    {
+        $categories = Category::query()
+            ->whereNull('parent_id')
+            ->with(['children' => fn ($q) => $q->orderBy('nav_order')])
+            ->orderBy('nav_order')
+            ->get();
+
+        $districts = District::query()->orderBy('name_bn')->get(['id', 'name_bn']);
+        $authors = User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'name_bn', 'designation_bn']);
+        $tz = (string) config('news.brand.display_timezone', 'Asia/Dhaka');
+
+        $payload = [
+            'id' => $article->id,
+            'category_id' => $article->category_id,
+            'subcategory_id' => $article->subcategory_id,
+            'author_id' => $article->author_id,
+            'district_id' => $article->district_id,
+            'featured_image_id' => $article->featured_image_id,
+            'featured_image_url' => $article->featuredImage?->path ? "/img/resize/lead_lg/{$article->featuredImage->path}" : null,
+            'kicker' => $article->kicker ?? '',
+            'title' => $article->title ?? '',
+            'excerpt' => $article->excerpt ?? '',
+            'body_html' => $article->body_html ?? '',
+            'image_caption' => $article->image_caption ?? '',
+            'reporter_name' => $article->reporter_name ?? '',
+            'reporter_initials' => $article->reporter_initials ?? '',
+            'status' => $article->status ?? 'draft',
+            'is_lead' => (bool) $article->is_lead,
+            'lead_position' => $article->lead_position,
+            'is_breaking' => (bool) $article->is_breaking,
+            'is_special' => (bool) $article->is_special,
+            'special_group' => $article->special_group ?? '',
+            'published_at' => $article->published_at ? $article->published_at->copy()->setTimezone($tz)->format('Y-m-d\TH:i') : '',
+            'meta_title' => $article->meta_title ?? '',
+            'meta_description' => $article->meta_description ?? '',
+            'tags' => $article->exists
+                ? $article->tags->map(fn ($t) => ['id' => $t->id, 'name_bn' => $t->name_bn, 'slug' => $t->slug])->values()->all()
+                : [],
+        ];
+
+        return [
+            'article' => $article,
+            'editorProps' => [
+                'article' => $payload,
+                'action' => $article->exists ? route('admin.articles.update', $article) : route('admin.articles.store'),
+                'method' => $article->exists ? 'PUT' : 'POST',
+                'categories' => $categories->map(fn ($c) => [
+                    'id' => $c->id,
+                    'name_bn' => $c->name_bn,
+                    'children' => $c->children->map(fn ($sub) => ['id' => $sub->id, 'name_bn' => $sub->name_bn])->values()->all(),
+                ])->values()->all(),
+                'districts' => $districts->toArray(),
+                'authors' => $authors->map(fn ($u) => ['id' => $u->id, 'label' => ($u->name_bn ?: $u->name).($u->designation_bn ? " ({$u->designation_bn})" : '')])->values()->all(),
+                'canPublish' => $user->can('publish', Article::class),
+                'canCreateTags' => $user->isEditorialManager(),
+                'siteName' => (string) config('news.brand.name_bn', 'বাংলা মেইল'),
+            ],
+        ];
+    }
+}

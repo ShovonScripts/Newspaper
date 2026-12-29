@@ -58,18 +58,26 @@ Guest routes:
 
 Authenticated routes (`middleware: ['auth', 'active_user']`):
 - `POST /admin/logout` → `Admin\AuthController@logout`
-- `GET /admin` → `Admin\DashboardController@index` (today's articles, total views, draft/scheduled queue)
-- `GET /admin/articles/leads` & `PUT /admin/articles/leads` → Lead order manager (positions 1–8)
+- `GET /admin` → `Admin\DashboardController@index` (KPIs, 7-day traffic chart, category breakdown, draft/scheduled queue, system info)
+- `GET/PUT /admin/profile` & `PUT /admin/profile/password` → `Admin\ProfileController`
+- `GET /admin/articles/search-inline` → Inline `"আরও পড়ুন"` JSON search
+- `GET /admin/articles/leads` & `PUT /admin/articles/leads` → Lead order manager (positions 1–8, `editor+`)
+- `GET/PUT /admin/articles/breaking` & `PUT /admin/articles/special` → Breaking ticker & Special Box manager (`editor+`)
+- `POST /admin/articles/bulk`, `POST /admin/articles/{article}/toggle`, `POST /admin/articles/{article}/duplicate`, `POST /admin/articles/{id}/restore` (`editor+`)
+- `DELETE /admin/articles/{id}/force` (`super_admin` permanent delete from Trash)
+- `GET /admin/articles/{article}/preview` → Unpublished draft/scheduled article preview
 - `resource /admin/articles` → `Admin\ArticleController` (create, edit, publish, archive, soft delete)
-- `resource /admin/categories` → `Admin\CategoryController` (`editor+`)
-- `resource /admin/tags` → `Admin\TagController` (`editor+`, trending toggle & order)
-- `GET/POST/DELETE /admin/media` → `Admin\MediaController` (JSON support for `MediaLibraryModal.vue`)
-- `resource /admin/videos` → `Admin\VideoController` (`editor+`)
-- `resource /admin/ads` → `Admin\AdSlotController` (`super_admin` only for `type=script`)
-- `resource /admin/pages` → `Admin\PageController` (`editor+`)
-- `resource /admin/users` → `Admin\UserController` (`super_admin` only)
-- `GET/PUT /admin/settings` → `Admin\SettingController` (`super_admin` only)
+- `resource /admin/categories` + `POST /admin/categories/{category}/toggle` (`editor+`)
+- `resource /admin/tags` + `POST /admin/tags/{tag}/toggle-trending` (`editor+`)
+- `GET/POST/PUT/DELETE /admin/media` → `Admin\MediaController` (JSON support + metadata edit)
+- `resource /admin/videos` + `POST /admin/videos/{video}/toggle` (`editor+`)
+- `resource /admin/ads` + `POST /admin/ads/{ad}/toggle` (`super_admin` only for `type=script`)
+- `resource /admin/pages` + `POST /admin/pages/{page}/toggle` (`editor+`)
+- `resource /admin/users` + `POST /admin/users/{user}/toggle` (`super_admin` only)
+- `GET/PUT /admin/settings` & `POST /admin/settings/brand-assets` → `Admin\SettingController` (`super_admin` only)
+- `GET /admin/activity-logs` → `Admin\ActivityLogController@index` (`super_admin` only)
 - `POST /admin/cache/clear` → `Admin\CacheController@clear` (`editor+`)
+- `POST /admin/system/run-scheduler` (`editor+`) & `POST /admin/system/clear-image-cache` (`super_admin` only)
 
 ---
 

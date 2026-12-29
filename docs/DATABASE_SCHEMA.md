@@ -267,6 +267,23 @@ High-write-friendly daily hit counter used to compute 24-hour and 7-day `জন�
 - `UNIQUE KEY uq_article_date (article_id, view_date)`
 - `INDEX idx_view_date_views (view_date, views DESC)`
 
+---
+
+### 2.14 `activity_logs`
+Editorial & system audit trail displayed to `super_admin` at `/admin/activity-logs`.
+
+| Column | Type | Null / Default | Notes / Index |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT UNSIGNED` | PK, AI | |
+| `user_id` | `BIGINT UNSIGNED` | NULL, FK → `users.id` (`SET NULL`) | Acting staff user |
+| `action` | `VARCHAR(80)` | NOT NULL | Indexed (e.g., `article.created`, `leads.updated`, `settings.updated`) |
+| `subject_type` | `VARCHAR(100)` | NULL | Model basename (`Article`, `User`, `Tag`, etc.) |
+| `subject_id` | `BIGINT UNSIGNED` | NULL | Indexed with `subject_type` |
+| `description` | `VARCHAR(350)` | NOT NULL | Bangla human-readable summary |
+| `ip_address` | `VARCHAR(45)` | NULL | Request IP |
+| `meta` | `JSON` | NULL | Optional structured metadata |
+| `created_at` | `TIMESTAMP` | NULL | Indexed |
+
 *(Plus Laravel's standard `sessions`, `cache`, `cache_locks`, `password_reset_tokens`, and `failed_jobs` tables created by framework defaults when using `database` session/cache drivers.)*
 
 ---
