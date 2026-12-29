@@ -2,7 +2,10 @@ import './bootstrap';
 import { createApp } from 'vue';
 
 const adminIslandRegistry = {
+    AdminAnalyticsCenter: () => import('./admin/AdminAnalyticsCenter.vue'),
+    AdminCommandPalette: () => import('./admin/AdminCommandPalette.vue'),
     AdminDashboard: () => import('./admin/AdminDashboard.vue'),
+    AdminEditorialCalendar: () => import('./admin/AdminEditorialCalendar.vue'),
     AdminMediaManager: () => import('./admin/AdminMediaManager.vue'),
     AdminSeoCenter: () => import('./admin/AdminSeoCenter.vue'),
     ArticleEditor: () => import('./admin/ArticleEditor.vue'),
