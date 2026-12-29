@@ -37,7 +37,14 @@ class IndexNowService
     public function isAutoPingEnabled(): bool
     {
         try {
-            $settings = Cache::get(CacheKeys::SITE_SETTINGS, []);
+            if (! Schema::hasTable('site_settings')) {
+                return false;
+            }
+            $settings = Cache::remember(
+                CacheKeys::SITE_SETTINGS,
+                now()->addHours(24),
+                fn (): array => SiteSetting::query()->pluck('value', 'key')->all()
+            );
 
             return ($settings['seo_indexnow_auto'] ?? '0') === '1';
         } catch (Throwable) {

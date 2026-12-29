@@ -410,14 +410,18 @@ class SeoSystemTest extends TestCase
         $this->actingAs($editor)->deleteJson(route('admin.seo.redirects.destroy', $redirect))->assertOk();
         $this->assertDatabaseMissing('seo_redirects', ['id' => $redirect->id]);
 
-        // Refresh sitemaps & IndexNow ping (safe no-outbound in tests)
+        // Refresh sitemaps; IndexNow ping requires a key first (422), then succeeds (200) once generated
         $this->actingAs($editor)->postJson(route('admin.seo.sitemaps.refresh'))->assertOk();
-        $this->actingAs($editor)->postJson(route('admin.seo.indexnow.ping'))->assertOk();
+        $this->actingAs($editor)->postJson(route('admin.seo.indexnow.ping'))->assertStatus(422);
 
         // Editor is forbidden on super_admin-only SEO endpoints
         $this->actingAs($editor)->putJson(route('admin.seo.settings.update'), ['settings' => []])->assertForbidden();
         $this->actingAs($editor)->putJson(route('admin.seo.robots.update'), ['robots_txt' => 'User-agent: *'])->assertForbidden();
         $this->actingAs($editor)->postJson(route('admin.seo.indexnow.generate-key'))->assertForbidden();
+
+        // Super admin generates IndexNow key -> editor can now ping cleanly
+        $this->actingAs($super)->postJson(route('admin.seo.indexnow.generate-key'))->assertOk();
+        $this->actingAs($editor)->postJson(route('admin.seo.indexnow.ping'))->assertOk()->assertJson(['ok' => true]);
 
         // Super admin can update and reset robots.txt cleanly (restore public/robots.txt after test)
         $robotsPath = public_path('robots.txt');
