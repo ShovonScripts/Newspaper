@@ -17,6 +17,7 @@ const suggestions = ref([]);
 const searchUrl = ref('/search');
 const isOpen = ref(false);
 const isLoading = ref(false);
+const fetchError = ref('');
 const isListening = ref(false);
 const voiceSupported = ref(false);
 const activeIndex = ref(-1);
@@ -24,36 +25,93 @@ const containerRef = ref(null);
 const listboxId = `search-suggest-${Math.random().toString(36).slice(2, 8)}`;
 
 let debounceTimer = null;
+let activeController = null;
 let recognition = null;
+const suggestionCache = new Map();
+
+function abortPending() {
+    if (activeController) {
+        activeController.abort();
+        activeController = null;
+    }
+}
+
+async function fetchSuggestions(trimmed) {
+    if (suggestionCache.has(trimmed)) {
+        const cached = suggestionCache.get(trimmed);
+        suggestions.value = cached.items;
+        searchUrl.value = cached.searchUrl;
+        fetchError.value = '';
+        isLoading.value = false;
+        isOpen.value = true;
+        return;
+    }
+
+    abortPending();
+    const controller = new AbortController();
+    activeController = controller;
+    isLoading.value = true;
+    fetchError.value = '';
+    isOpen.value = true;
+
+    try {
+        const res = await fetch(`/api/v1/search/suggest?q=${encodeURIComponent(trimmed)}`, {
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+        });
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        if (controller.signal.aborted) {
+            return;
+        }
+        const items = Array.isArray(data.items) ? data.items : [];
+        const nextUrl = data.search_url || `/search?q=${encodeURIComponent(trimmed)}`;
+        if (suggestionCache.size >= 30) {
+            suggestionCache.delete(suggestionCache.keys().next().value);
+        }
+        suggestionCache.set(trimmed, { items, searchUrl: nextUrl });
+        suggestions.value = items;
+        searchUrl.value = nextUrl;
+        isOpen.value = true;
+    } catch (error) {
+        if (error?.name === 'AbortError') {
+            return;
+        }
+        suggestions.value = [];
+        fetchError.value = 'অনুসন্ধান লোড করা যায়নি।';
+    } finally {
+        if (activeController === controller) {
+            activeController = null;
+            isLoading.value = false;
+        }
+    }
+}
 
 function handleInput() {
     clearTimeout(debounceTimer);
     activeIndex.value = -1;
+    fetchError.value = '';
     const trimmed = query.value.trim();
     if (trimmed.length < 2) {
+        abortPending();
+        isLoading.value = false;
         suggestions.value = [];
         isOpen.value = false;
         return;
     }
 
-    debounceTimer = setTimeout(async () => {
-        isLoading.value = true;
-        try {
-            const res = await fetch(`/api/v1/search/suggest?q=${encodeURIComponent(trimmed)}`, {
-                headers: { Accept: 'application/json' },
-            });
-            if (res.ok) {
-                const data = await res.json();
-                suggestions.value = Array.isArray(data.items) ? data.items : [];
-                searchUrl.value = data.search_url || `/search?q=${encodeURIComponent(trimmed)}`;
-                isOpen.value = true;
-            }
-        } catch {
-            suggestions.value = [];
-        } finally {
-            isLoading.value = false;
-        }
+    debounceTimer = setTimeout(() => {
+        fetchSuggestions(trimmed);
     }, 300);
+}
+
+function retrySearch() {
+    const trimmed = query.value.trim();
+    if (trimmed.length >= 2) {
+        fetchSuggestions(trimmed);
+    }
 }
 
 function handleKeydown(event) {
@@ -143,6 +201,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     clearTimeout(debounceTimer);
+    abortPending();
     document.removeEventListener('click', handleClickOutside);
     if (recognition) {
         try {
@@ -210,7 +269,19 @@ onBeforeUnmount(() => {
                 role="listbox"
                 class="absolute left-0 right-0 top-full mt-1.5 bg-card border border-line rounded-lg shadow-xl z-50 overflow-hidden"
             >
-                <div v-if="isLoading" class="px-4 py-3 text-xs text-ink-secondary">খোঁজা হচ্ছে...</div>
+                <div v-if="isLoading" class="divide-y divide-line" aria-busy="true" aria-label="খোঁজা হচ্ছে">
+                    <div v-for="n in 3" :key="n" class="flex items-start gap-2.5 px-3 py-2.5 animate-pulse">
+                        <div class="w-16 h-9 rounded bg-muted shrink-0"></div>
+                        <div class="flex-1 space-y-1.5 py-0.5">
+                            <div class="h-3 bg-muted rounded w-5/6"></div>
+                            <div class="h-2.5 bg-muted rounded w-1/3"></div>
+                        </div>
+                    </div>
+                </div>
+                <div v-else-if="fetchError" class="px-4 py-3 text-xs text-crimson flex items-center justify-between gap-2">
+                    <span>{{ fetchError }}</span>
+                    <button type="button" @click="retrySearch" class="font-semibold underline cursor-pointer">আবার চেষ্টা করুন</button>
+                </div>
                 <template v-else-if="suggestions.length">
                     <ul class="divide-y divide-line max-h-[360px] overflow-y-auto editorial-scroll">
                         <li

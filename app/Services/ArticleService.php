@@ -67,8 +67,9 @@ class ArticleService
                 CacheKeys::WIDGET_LATEST,
                 now()->addMinutes(5),
                 fn (): Collection => Article::query()
+                    ->cardColumns()
                     ->published()
-                    ->with(['category', 'subcategory', 'featuredImage'])
+                    ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
                     ->orderByDesc('published_at')
                     ->limit(5)
                     ->get()
@@ -76,8 +77,9 @@ class ArticleService
         }
 
         return Article::query()
+            ->cardColumns()
             ->published()
-            ->with(['category', 'subcategory', 'featuredImage'])
+            ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
             ->orderByDesc('published_at')
             ->limit($limit)
             ->get();
@@ -105,16 +107,18 @@ class ArticleService
 
             if ($ranked->isEmpty()) {
                 return Article::query()
+                    ->cardColumns()
                     ->published()
-                    ->with(['category', 'subcategory', 'featuredImage'])
+                    ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
                     ->orderByDesc('view_count')
                     ->limit($limit)
                     ->get();
             }
 
             $articles = Article::query()
+                ->cardColumns()
                 ->published()
-                ->with(['category', 'subcategory', 'featuredImage'])
+                ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
                 ->whereIn('id', $ranked->keys()->all())
                 ->get()
                 ->sortByDesc(fn (Article $a) => (int) ($ranked[$a->id] ?? 0))
@@ -149,18 +153,20 @@ class ArticleService
                 CacheKeys::BREAKING_LATEST,
                 now()->addMinutes(2),
                 fn (): Collection => Article::query()
+                    ->select(['articles.id', 'articles.category_id', 'articles.subcategory_id', 'articles.title', 'articles.published_at', 'articles.created_at'])
                     ->published()
                     ->breaking()
-                    ->with(['category', 'subcategory'])
+                    ->with(['category:id,slug', 'subcategory:id,slug'])
                     ->limit(10)
                     ->get()
             );
         }
 
         return Article::query()
+            ->select(['articles.id', 'articles.category_id', 'articles.subcategory_id', 'articles.title', 'articles.published_at', 'articles.created_at'])
             ->published()
             ->breaking()
-            ->with(['category', 'subcategory'])
+            ->with(['category:id,slug', 'subcategory:id,slug'])
             ->limit($limit)
             ->get();
     }
@@ -168,8 +174,9 @@ class ArticleService
     public function getCategoryFeed(Category $category, int $perPage = 24, ?Category $subcategory = null): LengthAwarePaginator
     {
         return Article::query()
+            ->cardColumns()
             ->published()
-            ->with(['category', 'subcategory', 'featuredImage'])
+            ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
             ->when(
                 $subcategory !== null,
                 fn (Builder $q) => $q->where('subcategory_id', $subcategory->id),
@@ -185,8 +192,9 @@ class ArticleService
     public function getRelated(Article $article, int $limit = 15): Collection
     {
         $query = fn (): Collection => Article::query()
+            ->cardColumns()
             ->published()
-            ->with(['category', 'subcategory', 'featuredImage'])
+            ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
             ->where('category_id', $article->category_id)
             ->where('id', '!=', $article->id)
             ->orderByDesc('published_at')
@@ -220,8 +228,9 @@ class ArticleService
     public function getByDistrict(District $district, int $perPage = 12): LengthAwarePaginator
     {
         return Article::query()
+            ->cardColumns()
             ->published()
-            ->with(['category', 'subcategory', 'featuredImage'])
+            ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
             ->where('district_id', $district->id)
             ->orderByDesc('published_at')
             ->paginate($perPage);
@@ -252,18 +261,15 @@ class ArticleService
 
         $today = now('UTC')->toDateString();
 
-        $updated = DB::table('article_views_daily')
-            ->where('article_id', $id)
-            ->where('view_date', $today)
-            ->increment('views');
-
-        if ($updated === 0) {
-            DB::table('article_views_daily')->insertOrIgnore([
+        DB::table('article_views_daily')->upsert(
+            [[
                 'article_id' => $id,
                 'view_date' => $today,
                 'views' => 1,
-            ]);
-        }
+            ]],
+            ['article_id', 'view_date'],
+            ['views' => DB::raw('views + 1')]
+        );
 
         DB::table('articles')->where('id', $id)->increment('view_count');
 
@@ -275,8 +281,9 @@ class ArticleService
         $term = trim($query);
         $driver = DB::connection()->getDriverName();
         $builder = Article::query()
+            ->cardColumns()
             ->published()
-            ->with(['category', 'subcategory', 'featuredImage']);
+            ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption']);
 
         if (in_array($driver, ['mysql', 'mariadb'], true) && mb_strlen($term) >= 3) {
             $boolean = collect(preg_split('/\s+/u', $term) ?: [])

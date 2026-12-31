@@ -13,6 +13,36 @@ class Article extends Model
 {
     use SoftDeletes;
 
+    /**
+     * Lightweight columns for listing cards, homepage blocks, widgets, and admin tables.
+     * Deliberately excludes longText `body_html` and heavy SEO metadata columns.
+     *
+     * @var array<int, string>
+     */
+    public const CARD_COLUMNS = [
+        'articles.id',
+        'articles.category_id',
+        'articles.subcategory_id',
+        'articles.author_id',
+        'articles.district_id',
+        'articles.featured_image_id',
+        'articles.kicker',
+        'articles.title',
+        'articles.slug',
+        'articles.excerpt',
+        'articles.reporter_name',
+        'articles.status',
+        'articles.is_lead',
+        'articles.lead_position',
+        'articles.is_breaking',
+        'articles.is_special',
+        'articles.view_count',
+        'articles.seo_score',
+        'articles.published_at',
+        'articles.created_at',
+        'articles.updated_at',
+    ];
+
     protected $fillable = [
         'category_id',
         'subcategory_id',
@@ -97,6 +127,11 @@ class Article extends Model
     public function revisions(): HasMany
     {
         return $this->hasMany(ArticleRevision::class)->orderByDesc('id');
+    }
+
+    public function scopeCardColumns(Builder $query): Builder
+    {
+        return $query->select(self::CARD_COLUMNS);
     }
 
     public function scopePublished(Builder $query): Builder

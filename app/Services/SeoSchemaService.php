@@ -22,10 +22,6 @@ class SeoSchemaService
     public function settings(): array
     {
         try {
-            if (! Schema::hasTable('site_settings')) {
-                return [];
-            }
-
             return Cache::remember(
                 CacheKeys::SITE_SETTINGS,
                 now()->addHours(24),

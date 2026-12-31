@@ -29,12 +29,8 @@ class HomeController extends Controller
         $seo = $this->seoSchemaService->forHome();
 
         try {
-            $hasTables = Schema::hasTable('articles') && Schema::hasTable('categories');
+            $payload = $this->homePageService->getPayload();
         } catch (Throwable) {
-            $hasTables = false;
-        }
-
-        if (! $hasTables) {
             return view('pages.home', [
                 'seo' => $seo,
                 'leads' => collect(),
@@ -50,7 +46,6 @@ class HomeController extends Controller
             ]);
         }
 
-        $payload = $this->homePageService->getPayload();
         $featuredPoll = $this->homePageService->getFeaturedPoll();
         $activePoll = null;
         if ($featuredPoll) {

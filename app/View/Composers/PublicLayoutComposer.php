@@ -49,12 +49,39 @@ class PublicLayoutComposer
         $nowUtc = now('UTC');
 
         try {
-            $hasTables = Schema::hasTable('categories') && Schema::hasTable('articles');
-        } catch (Throwable) {
-            $hasTables = false;
-        }
+            $breakingNews = $this->articleService->getBreaking(10)
+                ->map(fn ($article) => [
+                    'id' => $article->id,
+                    'title' => $article->title,
+                    'url' => $article->url,
+                    'published_at' => ($article->published_at ?? $article->created_at)?->utc()->toIso8601ZuluString(),
+                ])
+                ->values()
+                ->all();
 
-        if (! $hasTables) {
+            $footerPages = Cache::remember(
+                CacheKeys::FOOTER_PAGES,
+                now()->addHours(24),
+                function (): Collection {
+                    if (! Schema::hasTable('pages')) {
+                        return collect();
+                    }
+
+                    return Page::query()->active()->orderBy('id')->get(['slug', 'title_bn']);
+                }
+            );
+
+            return [
+                'siteSettings' => $this->homePageService->getSettings(),
+                'navCategories' => $this->homePageService->getNavCategories(),
+                'trendingTags' => $this->homePageService->getTrendingTags(),
+                'activeAds' => $this->homePageService->getActiveAds(),
+                'breakingNews' => $breakingNews,
+                'footerPages' => $footerPages,
+                'todayBn' => BanglaHelper::formatDateBn($nowUtc),
+                'todayBongabdoBn' => BanglaHelper::formatBongabdo($nowUtc),
+            ];
+        } catch (Throwable) {
             return [
                 'siteSettings' => [],
                 'navCategories' => ['primary' => collect(), 'more' => collect()],
@@ -66,38 +93,5 @@ class PublicLayoutComposer
                 'todayBongabdoBn' => BanglaHelper::formatBongabdo($nowUtc),
             ];
         }
-
-        $breakingNews = $this->articleService->getBreaking(10)
-            ->map(fn ($article) => [
-                'id' => $article->id,
-                'title' => $article->title,
-                'url' => $article->url,
-                'published_at' => ($article->published_at ?? $article->created_at)?->utc()->toIso8601ZuluString(),
-            ])
-            ->values()
-            ->all();
-
-        $footerPages = Cache::remember(
-            CacheKeys::FOOTER_PAGES,
-            now()->addHours(24),
-            function (): Collection {
-                if (! Schema::hasTable('pages')) {
-                    return collect();
-                }
-
-                return Page::query()->active()->orderBy('id')->get(['slug', 'title_bn']);
-            }
-        );
-
-        return [
-            'siteSettings' => $this->homePageService->getSettings(),
-            'navCategories' => $this->homePageService->getNavCategories(),
-            'trendingTags' => $this->homePageService->getTrendingTags(),
-            'activeAds' => $this->homePageService->getActiveAds(),
-            'breakingNews' => $breakingNews,
-            'footerPages' => $footerPages,
-            'todayBn' => BanglaHelper::formatDateBn($nowUtc),
-            'todayBongabdoBn' => BanglaHelper::formatBongabdo($nowUtc),
-        ];
     }
 }

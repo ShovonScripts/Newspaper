@@ -8,9 +8,40 @@ use App\Http\Controllers\Api\V1\PrayerApiController;
 use App\Http\Controllers\Api\V1\SearchApiController;
 use App\Http\Controllers\Api\V1\ViewTrackingController;
 use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function (): void {
+    Route::get('/health', function () {
+        $dbOk = true;
+        $cacheOk = true;
+
+        try {
+            DB::select('SELECT 1');
+        } catch (Throwable) {
+            $dbOk = false;
+        }
+
+        try {
+            Cache::put('health:probe', 'ok', 10);
+            $cacheOk = Cache::get('health:probe') === 'ok';
+        } catch (Throwable) {
+            $cacheOk = false;
+        }
+
+        $ok = $dbOk && $cacheOk;
+
+        return response()->json([
+            'status' => $ok ? 'ok' : 'degraded',
+            'checks' => [
+                'database' => $dbOk ? 'ok' : 'fail',
+                'cache' => $cacheOk ? 'ok' : 'fail',
+            ],
+            'timestamp' => now('UTC')->toIso8601ZuluString(),
+        ], $ok ? 200 : 503)->header('Cache-Control', 'no-store');
+    })->middleware('throttle:30,1')->name('health');
+
     Route::middleware('throttle:60,1')->group(function (): void {
         Route::get('/news/breaking', [NewsApiController::class, 'breaking'])->name('news.breaking');
         Route::get('/news/latest', [NewsApiController::class, 'latest'])->name('news.latest');

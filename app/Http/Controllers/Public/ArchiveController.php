@@ -33,8 +33,9 @@ class ArchiveController extends Controller
         }
 
         $articles = Article::query()
+            ->cardColumns()
             ->published()
-            ->with(['category', 'subcategory', 'featuredImage'])
+            ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
             ->when($selectedCategory !== null, function (Builder $q) use ($selectedCategory): void {
                 if ($selectedCategory->parent_id !== null) {
                     $q->where('subcategory_id', $selectedCategory->id);

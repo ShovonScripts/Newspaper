@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onBeforeUnmount } from 'vue';
 import { toBnDigits } from '../composables/useBanglaDigits';
 
 const props = defineProps({
@@ -42,6 +42,8 @@ const hoveredDistrict = ref(null);
 const newsData = ref(props.initialNews);
 const isLoading = ref(false);
 const errorMessage = ref('');
+const lastRequestedPage = ref(1);
+let activeController = null;
 
 // Geographic bounding box for Bangladesh projection inside viewBox 0 0 440 560
 const MIN_LNG = 88.0;
@@ -105,7 +107,14 @@ const bdOutlinePath = computed(() => {
 });
 
 async function selectDistrict(slug, page = 1) {
+    if (activeController) {
+        activeController.abort();
+    }
+    const controller = new AbortController();
+    activeController = controller;
+
     selectedSlug.value = slug;
+    lastRequestedPage.value = page;
     isLoading.value = true;
     errorMessage.value = '';
     try {
@@ -117,17 +126,34 @@ async function selectDistrict(slug, page = 1) {
         }
         const res = await fetch(`/api/v1/districts/${encodeURIComponent(slug)}/news?page=${page}`, {
             headers: { Accept: 'application/json' },
+            signal: controller.signal,
         });
         if (!res.ok) {
             throw new Error('Failed to load district news');
         }
-        newsData.value = await res.json();
-    } catch {
+        const payload = await res.json();
+        if (!controller.signal.aborted) {
+            newsData.value = payload;
+        }
+    } catch (error) {
+        if (error?.name === 'AbortError') {
+            return;
+        }
         errorMessage.value = 'জেলার খবর লোড করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।';
     } finally {
-        isLoading.value = false;
+        if (activeController === controller) {
+            activeController = null;
+            isLoading.value = false;
+        }
     }
 }
+
+onBeforeUnmount(() => {
+    if (activeController) {
+        activeController.abort();
+        activeController = null;
+    }
+});
 </script>
 
 <template>
@@ -262,12 +288,26 @@ async function selectDistrict(slug, page = 1) {
                     </div>
                 </div>
 
-                <div v-if="isLoading" class="p-8 text-center text-sm text-ink-secondary">
-                    খবর লোড হচ্ছে...
+                <div v-if="isLoading" class="divide-y divide-line" aria-busy="true" aria-label="খবর লোড হচ্ছে">
+                    <div v-for="n in 4" :key="`map-sk-${n}`" class="p-3.5 flex items-start gap-3 animate-pulse">
+                        <div class="w-28 aspect-video rounded bg-muted shrink-0"></div>
+                        <div class="flex-1 space-y-2 py-0.5">
+                            <div class="h-2.5 bg-muted rounded w-16"></div>
+                            <div class="h-3.5 bg-muted rounded w-11/12"></div>
+                            <div class="h-2.5 bg-muted rounded w-24"></div>
+                        </div>
+                    </div>
                 </div>
 
-                <div v-else-if="errorMessage" class="p-8 text-center text-sm text-crimson">
-                    {{ errorMessage }}
+                <div v-else-if="errorMessage" class="p-8 text-center text-sm text-crimson space-y-3">
+                    <p>{{ errorMessage }}</p>
+                    <button
+                        type="button"
+                        @click="selectDistrict(selectedSlug, lastRequestedPage)"
+                        class="px-3.5 py-1.5 rounded border border-crimson text-xs font-semibold text-crimson hover:bg-crimson hover:text-white transition-colors cursor-pointer"
+                    >
+                        আবার চেষ্টা করুন
+                    </button>
                 </div>
 
                 <template v-else-if="newsData.items && newsData.items.length">

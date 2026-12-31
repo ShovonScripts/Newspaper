@@ -101,17 +101,19 @@ class HomePageService
             now()->addMinutes(10),
             function (): array {
                 $leads = Article::query()
+                    ->cardColumns()
                     ->published()
                     ->leads()
-                    ->with(['category', 'subcategory', 'featuredImage'])
+                    ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
                     ->limit(8)
                     ->get();
 
                 if ($leads->count() < 8) {
                     $exclude = $leads->pluck('id')->all();
                     $backfill = Article::query()
+                        ->cardColumns()
                         ->published()
-                        ->with(['category', 'subcategory', 'featuredImage'])
+                        ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
                         ->when($exclude !== [], fn ($q) => $q->whereNotIn('id', $exclude))
                         ->orderByDesc('published_at')
                         ->limit(8 - $leads->count())
@@ -120,9 +122,10 @@ class HomePageService
                 }
 
                 $specialArticles = Article::query()
+                    ->cardColumns()
                     ->published()
                     ->special()
-                    ->with(['category', 'subcategory', 'featuredImage'])
+                    ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
                     ->limit(10)
                     ->get();
 
@@ -130,8 +133,9 @@ class HomePageService
                 $categoryBlocks = [];
                 foreach ($homeCategories as $category) {
                     $articles = Article::query()
+                        ->cardColumns()
                         ->published()
-                        ->with(['category', 'subcategory', 'featuredImage'])
+                        ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
                         ->where('category_id', $category->id)
                         ->orderByDesc('published_at')
                         ->limit(max(1, (int) $category->home_limit))
@@ -179,14 +183,14 @@ class HomePageService
 
     public function getFeaturedPoll(): ?Poll
     {
-        if (! Schema::hasTable('polls')) {
-            return null;
-        }
-
         return Cache::remember(
             CacheKeys::POLL_ACTIVE,
             now()->addSeconds(60),
             function (): ?Poll {
+                if (! Schema::hasTable('polls')) {
+                    return null;
+                }
+
                 $now = now('UTC');
 
                 return Poll::query()

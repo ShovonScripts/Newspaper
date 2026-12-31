@@ -32,6 +32,6 @@ class PrayerApiController extends Controller
 
         return response()->json(
             $this->prayerTimeService->getDailyTimes($district, $date)
-        );
+        )->header('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
     }
 }

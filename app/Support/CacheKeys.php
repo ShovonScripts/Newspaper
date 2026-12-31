@@ -27,6 +27,7 @@ final class CacheKeys
     public const FEED_SITEMAP_NEWS = 'feed:sitemap:news:v1';
     public const FEED_SITEMAP_IMAGES = 'feed:sitemap:images:v1';
     public const FEED_SITEMAP_VIDEOS = 'feed:sitemap:videos:v1';
+    public const ADMIN_NAV_COUNTS = 'admin:nav_counts:v1';
 
     public static function widgetPopular(string $window = '24h'): string
     {

@@ -52,7 +52,8 @@ class ArticleController extends Controller
         $query = $trashed ? Article::onlyTrashed() : Article::query();
 
         $articles = $query
-            ->with(['category', 'subcategory', 'author', 'featuredImage'])
+            ->cardColumns()
+            ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'author:id,name,name_bn', 'featuredImage:id,path,alt_text'])
             ->when(! $trashed && $status !== '', fn ($qb) => $qb->where('status', $status))
             ->when($categoryId > 0, fn ($qb) => $qb->where('category_id', $categoryId))
             ->when($authorId > 0, fn ($qb) => $qb->where('author_id', $authorId))
@@ -67,11 +68,20 @@ class ArticleController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        $statusAgg = Article::query()
+            ->selectRaw(
+                'COUNT(*) as total_all, '.
+                "SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) as published_cnt, ".
+                "SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as draft_cnt, ".
+                "SUM(CASE WHEN status = 'scheduled' THEN 1 ELSE 0 END) as scheduled_cnt"
+            )
+            ->first();
+
         $counts = [
-            'all' => Article::query()->count(),
-            'published' => Article::query()->where('status', 'published')->count(),
-            'draft' => Article::query()->where('status', 'draft')->count(),
-            'scheduled' => Article::query()->where('status', 'scheduled')->count(),
+            'all' => (int) ($statusAgg?->total_all ?? 0),
+            'published' => (int) ($statusAgg?->published_cnt ?? 0),
+            'draft' => (int) ($statusAgg?->draft_cnt ?? 0),
+            'scheduled' => (int) ($statusAgg?->scheduled_cnt ?? 0),
             'trashed' => Article::onlyTrashed()->count(),
         ];
 

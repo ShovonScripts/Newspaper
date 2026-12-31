@@ -57,17 +57,31 @@ class AppServiceProvider extends ServiceProvider
             $scheduledCount = 0;
             $siteSettings = [];
             try {
-                if (Schema::hasTable('articles')) {
-                    $draftCount = Article::query()->where('status', 'draft')->count();
-                    $scheduledCount = Article::query()->where('status', 'scheduled')->count();
-                }
-                if (Schema::hasTable('site_settings')) {
-                    $siteSettings = Cache::remember(
-                        CacheKeys::SITE_SETTINGS,
-                        now()->addHours(24),
-                        fn (): array => SiteSetting::query()->pluck('value', 'key')->all()
-                    );
-                }
+                $counts = Cache::remember(
+                    CacheKeys::ADMIN_NAV_COUNTS,
+                    now()->addSeconds(30),
+                    function (): array {
+                        $row = Article::query()
+                            ->selectRaw(
+                                "SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as drafts, ".
+                                "SUM(CASE WHEN status = 'scheduled' THEN 1 ELSE 0 END) as scheduled"
+                            )
+                            ->first();
+
+                        return [
+                            'draft' => (int) ($row?->drafts ?? 0),
+                            'scheduled' => (int) ($row?->scheduled ?? 0),
+                        ];
+                    }
+                );
+                $draftCount = $counts['draft'];
+                $scheduledCount = $counts['scheduled'];
+
+                $siteSettings = Cache::remember(
+                    CacheKeys::SITE_SETTINGS,
+                    now()->addHours(24),
+                    fn (): array => SiteSetting::query()->pluck('value', 'key')->all()
+                );
             } catch (Throwable) {
                 // Keep defaults safely.
             }

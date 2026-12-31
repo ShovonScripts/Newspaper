@@ -228,32 +228,35 @@ class DashboardController extends Controller
         }
         unset($pt);
 
-        $galleriesCount = Schema::hasTable('photo_galleries')
-            ? PhotoGallery::query()->where('status', 'published')->count()
-            : 0;
-        $activePollsCount = Schema::hasTable('polls')
-            ? Poll::query()->where('is_active', true)->count()
-            : 0;
-        $activeAdsCount = Schema::hasTable('ad_slots')
-            ? AdSlot::query()->where('is_active', true)->count()
-            : 0;
-        $adClicksTotal = Schema::hasTable('ad_slots')
-            ? (int) AdSlot::query()->sum('clicks_count')
-            : 0;
+        $galleriesCount = PhotoGallery::query()->where('status', 'published')->count();
+        $activePollsCount = Poll::query()->where('is_active', true)->count();
+        $adSummary = AdSlot::query()
+            ->selectRaw('SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active_ads, COALESCE(SUM(clicks_count), 0) as ad_clicks')
+            ->first();
+        $activeAdsCount = (int) ($adSummary?->active_ads ?? 0);
+        $adClicksTotal = (int) ($adSummary?->ad_clicks ?? 0);
+
+        $articleCounts = Article::query()
+            ->selectRaw(
+                "SUM(CASE WHEN status = 'published' AND published_at >= ? THEN 1 ELSE 0 END) as today_published, ".
+                "SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) as total_published, ".
+                "SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as drafts, ".
+                "SUM(CASE WHEN status = 'scheduled' THEN 1 ELSE 0 END) as scheduled, ".
+                "SUM(CASE WHEN status = 'published' AND published_at IS NOT NULL AND published_at <= ? AND is_breaking = 1 THEN 1 ELSE 0 END) as breaking_active",
+                [$todayStartUtc->toDateTimeString(), $nowUtc->toDateTimeString()]
+            )
+            ->first();
 
         $stats = [
-            'today_published' => Article::query()
-                ->where('status', 'published')
-                ->where('published_at', '>=', $todayStartUtc)
-                ->count(),
-            'total_published' => Article::query()->where('status', 'published')->count(),
-            'drafts' => Article::query()->where('status', 'draft')->count(),
-            'scheduled' => Article::query()->where('status', 'scheduled')->count(),
+            'today_published' => (int) ($articleCounts?->today_published ?? 0),
+            'total_published' => (int) ($articleCounts?->total_published ?? 0),
+            'drafts' => (int) ($articleCounts?->drafts ?? 0),
+            'scheduled' => (int) ($articleCounts?->scheduled ?? 0),
             'views_24h' => (int) DB::table('article_views_daily')
                 ->where('view_date', '>=', $nowUtc->copy()->subDay()->toDateString())
                 ->sum('views'),
             'views_period' => $periodViewsTotal,
-            'breaking_active' => Article::query()->published()->where('is_breaking', true)->count(),
+            'breaking_active' => (int) ($articleCounts?->breaking_active ?? 0),
             'media_count' => Media::query()->count(),
             'galleries_count' => $galleriesCount,
             'active_polls' => $activePollsCount,
@@ -278,6 +281,7 @@ class DashboardController extends Controller
         ])->values()->all();
 
         $draftQueue = Article::query()
+            ->select(['id', 'category_id', 'author_id', 'title', 'updated_at'])
             ->with(['category:id,name_bn', 'author:id,name,name_bn'])
             ->where('status', 'draft')
             ->orderByDesc('updated_at')
@@ -296,6 +300,7 @@ class DashboardController extends Controller
             ->all();
 
         $scheduledQueue = Article::query()
+            ->select(['id', 'category_id', 'title', 'published_at'])
             ->with(['category:id,name_bn'])
             ->where('status', 'scheduled')
             ->orderBy('published_at')
@@ -313,9 +318,10 @@ class DashboardController extends Controller
             ->all();
 
         $breakingArticles = Article::query()
+            ->select(['id', 'category_id', 'subcategory_id', 'title', 'published_at'])
             ->published()
             ->where('is_breaking', true)
-            ->with(['category:id,name_bn'])
+            ->with(['category:id,name_bn,slug', 'subcategory:id,slug'])
             ->orderByDesc('published_at')
             ->limit(10)
             ->get()
@@ -331,7 +337,8 @@ class DashboardController extends Controller
             ->all();
 
         $recentArticles = Article::query()
-            ->with(['category:id,name_bn', 'author:id,name,name_bn'])
+            ->select(['id', 'category_id', 'subcategory_id', 'author_id', 'title', 'status', 'is_breaking', 'is_lead', 'view_count', 'updated_at'])
+            ->with(['category:id,name_bn,slug', 'subcategory:id,slug', 'author:id,name,name_bn'])
             ->when(in_array($statusFilter, ['published', 'draft', 'scheduled', 'archived'], true), fn ($q) => $q->where('status', $statusFilter))
             ->when($searchQuery !== '', fn ($q) => $q->where('title', 'like', "%{$searchQuery}%"))
             ->orderByDesc('updated_at')

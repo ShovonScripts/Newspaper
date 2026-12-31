@@ -21,8 +21,9 @@ class AuthorController extends Controller
             ->firstOrFail();
 
         $articles = $author->articles()
+            ->cardColumns()
             ->published()
-            ->with(['category', 'subcategory', 'featuredImage'])
+            ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
             ->orderByDesc('published_at')
             ->paginate((int) config('news.pagination.author', 20));
 

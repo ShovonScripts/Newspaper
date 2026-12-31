@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Poll;
 use App\Support\CacheKeys;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -50,17 +51,30 @@ class PollApiController extends Controller
             ], 409);
         }
 
-        DB::transaction(function () use ($poll, $optionId, $voterHash): void {
-            DB::table('poll_votes')->insert([
-                'poll_id' => $poll->id,
-                'poll_option_id' => $optionId,
-                'voter_hash' => $voterHash,
-                'created_at' => now('UTC'),
-            ]);
+        try {
+            DB::transaction(function () use ($poll, $optionId, $voterHash): void {
+                DB::table('poll_votes')->insert([
+                    'poll_id' => $poll->id,
+                    'poll_option_id' => $optionId,
+                    'voter_hash' => $voterHash,
+                    'created_at' => now('UTC'),
+                ]);
 
-            DB::table('poll_options')->where('id', $optionId)->increment('votes_count');
-            DB::table('polls')->where('id', $poll->id)->increment('total_votes');
-        });
+                DB::table('poll_options')->where('id', $optionId)->increment('votes_count');
+                DB::table('polls')->where('id', $poll->id)->increment('total_votes');
+            });
+        } catch (UniqueConstraintViolationException) {
+            $duplicate = DB::table('poll_votes')
+                ->where('poll_id', $poll->id)
+                ->where('voter_hash', $voterHash)
+                ->first();
+
+            return response()->json([
+                'already_voted' => true,
+                'message' => 'আপনি ইতিমধ্যে এই জরিপে ভোট দিয়েছেন।',
+                'poll' => $poll->fresh(['options', 'imageMedia'])->toPublicPayload($duplicate ? (int) $duplicate->poll_option_id : $optionId),
+            ], 409);
+        }
 
         Cache::forget(CacheKeys::POLL_ACTIVE);
 
@@ -72,6 +86,6 @@ class PollApiController extends Controller
                 'message' => 'আপনার ভোট সফলভাবে গৃহীত হয়েছে।',
                 'poll' => $updatedPoll->toPublicPayload($optionId),
             ], 200)
-            ->cookie("bm_poll_{$poll->id}", (string) $optionId, 60 * 24 * 30, '/', null, $request->isSecure(), false, false, 'Lax');
+            ->cookie("bm_poll_{$poll->id}", (string) $optionId, 60 * 24 * 30, '/', null, $request->isSecure(), true, false, 'Lax');
     }
 }

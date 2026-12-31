@@ -58,9 +58,9 @@ class AnalyticsController extends Controller
             foreach ($payload['top_articles'] as $row) {
                 fputcsv($out, [
                     $row['id'],
-                    $row['title'],
-                    $row['category_bn'],
-                    $row['author_bn'],
+                    $this->csvSafe((string) $row['title']),
+                    $this->csvSafe((string) $row['category_bn']),
+                    $this->csvSafe((string) $row['author_bn']),
                     $row['views'],
                     $row['seo_score'],
                 ]);
@@ -71,8 +71,8 @@ class AnalyticsController extends Controller
             fputcsv($out, ['প্রতিবেদক', 'রোল', 'প্রকাশিত সংবাদ', 'মোট পাঠক', 'গড় পাঠক', 'গড় SEO স্কোর']);
             foreach ($payload['authors'] as $row) {
                 fputcsv($out, [
-                    $row['name_bn'],
-                    $row['role_bn'],
+                    $this->csvSafe((string) $row['name_bn']),
+                    $this->csvSafe((string) $row['role_bn']),
                     $row['articles_count'],
                     $row['total_views'],
                     $row['avg_views'],
@@ -89,6 +89,18 @@ class AnalyticsController extends Controller
     private function normalizeDays(int $days): int
     {
         return in_array($days, [7, 14, 30, 90], true) ? $days : 30;
+    }
+
+    /**
+     * Neutralize spreadsheet formula injection (CWE-1236) on exported CSV cells.
+     */
+    private function csvSafe(string $value): string
+    {
+        if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 
     /**
@@ -124,25 +136,46 @@ class AnalyticsController extends Controller
             ];
         }
 
-        // 2. Overall Newsroom KPIs
-        $publishedTotal = Article::query()->published()->count();
-        $publishedPeriod = Article::query()->published()->where('published_at', '>=', $sinceUtc)->count();
-        $lifetimeViews = (int) Article::query()->published()->sum('view_count');
-        $avgSeo = (int) round((float) Article::query()->published()->avg('seo_score'));
+        // 2. Overall Newsroom KPIs (single aggregate pass on articles + single pass on ad_slots)
+        $articleKpis = Article::query()
+            ->published()
+            ->selectRaw(
+                'COUNT(*) as published_total, '.
+                'SUM(CASE WHEN published_at >= ? THEN 1 ELSE 0 END) as published_period, '.
+                'COALESCE(SUM(view_count), 0) as lifetime_views, '.
+                'COALESCE(AVG(seo_score), 0) as avg_seo',
+                [$sinceUtc->toDateTimeString()]
+            )
+            ->first();
 
-        $adImpressions = (int) AdSlot::query()->sum('impressions');
-        $adClicks = (int) AdSlot::query()->sum('clicks');
+        $publishedTotal = (int) ($articleKpis?->published_total ?? 0);
+        $publishedPeriod = (int) ($articleKpis?->published_period ?? 0);
+        $lifetimeViews = (int) ($articleKpis?->lifetime_views ?? 0);
+        $avgSeo = (int) round((float) ($articleKpis?->avg_seo ?? 0));
+
+        $adTotals = AdSlot::query()
+            ->selectRaw('COALESCE(SUM(impressions_count), 0) as impressions, COALESCE(SUM(clicks_count), 0) as clicks')
+            ->first();
+        $adImpressions = (int) ($adTotals?->impressions ?? 0);
+        $adClicks = (int) ($adTotals?->clicks ?? 0);
         $adCtr = $adImpressions > 0 ? round(($adClicks / $adImpressions) * 100, 2) : 0.0;
 
-        // 3. Category Breakdown
+        // 3. Category Breakdown (single GROUP BY query — zero N+1)
+        $catAggregates = Article::query()
+            ->published()
+            ->selectRaw('category_id, COUNT(*) as articles_count, COALESCE(SUM(view_count), 0) as views')
+            ->groupBy('category_id')
+            ->get()
+            ->keyBy('category_id');
+
         $categoryStats = Category::query()
             ->whereNull('parent_id')
             ->active()
             ->get(['id', 'name_bn', 'slug'])
-            ->map(function (Category $cat): array {
-                $q = Article::query()->published()->where('category_id', $cat->id);
-                $count = $q->count();
-                $views = (int) (clone $q)->sum('view_count');
+            ->map(function (Category $cat) use ($catAggregates): array {
+                $agg = $catAggregates->get($cat->id);
+                $count = (int) ($agg?->articles_count ?? 0);
+                $views = (int) ($agg?->views ?? 0);
 
                 return [
                     'id' => $cat->id,
@@ -163,16 +196,24 @@ class AnalyticsController extends Controller
         }
         unset($cs);
 
-        // 4. Author / Reporter Leaderboard
+        // 4. Author / Reporter Leaderboard (single GROUP BY query — zero N+1)
+        $authorAggregates = Article::query()
+            ->published()
+            ->whereNotNull('author_id')
+            ->selectRaw('author_id, COUNT(*) as articles_count, COALESCE(SUM(view_count), 0) as views, COALESCE(AVG(seo_score), 0) as avg_seo')
+            ->groupBy('author_id')
+            ->get()
+            ->keyBy('author_id');
+
         $authors = User::query()
             ->where('is_active', true)
             ->get(['id', 'name', 'name_bn', 'role', 'designation_bn'])
-            ->map(function (User $u): array {
-                $q = Article::query()->published()->where('author_id', $u->id);
-                $count = $q->count();
-                $views = (int) (clone $q)->sum('view_count');
+            ->map(function (User $u) use ($authorAggregates): array {
+                $agg = $authorAggregates->get($u->id);
+                $count = (int) ($agg?->articles_count ?? 0);
+                $views = (int) ($agg?->views ?? 0);
                 $avgViews = $count > 0 ? (int) round($views / $count) : 0;
-                $avgSeoScore = $count > 0 ? (int) round((float) (clone $q)->avg('seo_score')) : 0;
+                $avgSeoScore = $count > 0 ? (int) round((float) ($agg?->avg_seo ?? 0)) : 0;
 
                 return [
                     'id' => $u->id,

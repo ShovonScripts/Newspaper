@@ -30,6 +30,7 @@ const copied = ref(false);
 const readProgress = ref(0);
 let viewTimer = null;
 let copyTimer = null;
+let progressRafId = null;
 
 const encodedUrl = computed(() => encodeURIComponent(props.url));
 const encodedTitle = computed(() => encodeURIComponent(props.title));
@@ -62,6 +63,7 @@ function printPage() {
 }
 
 function updateReadProgress() {
+    progressRafId = null;
     const articleEl = document.querySelector('article.article-body');
     if (!articleEl) {
         readProgress.value = 0;
@@ -72,6 +74,13 @@ function updateReadProgress() {
     const total = Math.max(1, articleEl.offsetHeight - window.innerHeight * 0.45);
     const scrolled = Math.min(total, Math.max(0, -rect.top + window.innerHeight * 0.25));
     readProgress.value = Math.round((scrolled / total) * 100);
+}
+
+function scheduleReadProgress() {
+    if (progressRafId !== null) {
+        return;
+    }
+    progressRafId = window.requestAnimationFrame(updateReadProgress);
 }
 
 async function copyLink() {
@@ -127,8 +136,8 @@ onMounted(() => {
     }
 
     updateReadProgress();
-    window.addEventListener('scroll', updateReadProgress, { passive: true });
-    window.addEventListener('resize', updateReadProgress, { passive: true });
+    window.addEventListener('scroll', scheduleReadProgress, { passive: true });
+    window.addEventListener('resize', scheduleReadProgress, { passive: true });
 
     if (!props.isPreview) {
         viewTimer = setTimeout(sendViewPing, 3000);
@@ -138,8 +147,12 @@ onMounted(() => {
 onBeforeUnmount(() => {
     clearTimeout(viewTimer);
     clearTimeout(copyTimer);
-    window.removeEventListener('scroll', updateReadProgress);
-    window.removeEventListener('resize', updateReadProgress);
+    if (progressRafId !== null) {
+        window.cancelAnimationFrame(progressRafId);
+        progressRafId = null;
+    }
+    window.removeEventListener('scroll', scheduleReadProgress);
+    window.removeEventListener('resize', scheduleReadProgress);
 });
 </script>
 

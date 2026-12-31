@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import { toBnDigits } from '../composables/useBanglaDigits';
 
 const props = defineProps({
     poll: {
@@ -46,12 +47,43 @@ onMounted(() => {
 });
 
 async function submitVote() {
+    if (isSubmitting.value) {
+        return;
+    }
+
     if (!selectedOptionId.value) {
         feedback.value = 'অনুগ্রহ করে একটি অপশন নির্বাচন করুন।';
         feedbackType.value = 'error';
         return;
     }
 
+    const chosenId = Number(selectedOptionId.value);
+    const previousPoll = JSON.parse(JSON.stringify(localPoll.value));
+    const previousVotedId = votedOptionId.value;
+    const previousShowResults = showResults.value;
+
+    // Optimistic UI update: immediately reflect vote counts & percentages
+    const nextTotal = (Number(localPoll.value.total_votes) || 0) + 1;
+    const optimisticOptions = (localPoll.value.options || []).map((opt) => {
+        const nextVotes = (Number(opt.votes_count) || 0) + (Number(opt.id) === chosenId ? 1 : 0);
+        const pct = nextTotal > 0 ? Math.round((nextVotes / nextTotal) * 100) : 0;
+        return {
+            ...opt,
+            votes_count: nextVotes,
+            votes_count_bn: toBnDigits(nextVotes),
+            percent: pct,
+            percent_bn: `${toBnDigits(pct)}%`,
+        };
+    });
+
+    localPoll.value = {
+        ...localPoll.value,
+        total_votes: nextTotal,
+        total_votes_bn: toBnDigits(nextTotal),
+        options: optimisticOptions,
+    };
+    votedOptionId.value = chosenId;
+    showResults.value = true;
     isSubmitting.value = true;
     feedback.value = '';
 
@@ -62,7 +94,7 @@ async function submitVote() {
                 'Content-Type': 'application/json',
                 Accept: 'application/json',
             },
-            body: JSON.stringify({ option_id: selectedOptionId.value }),
+            body: JSON.stringify({ option_id: chosenId }),
         });
 
         const data = await res.json();
@@ -72,17 +104,17 @@ async function submitVote() {
         }
 
         if (res.ok && data?.voted) {
-            votedOptionId.value = selectedOptionId.value;
+            votedOptionId.value = chosenId;
             showResults.value = true;
             feedback.value = data.message || 'আপনার ভোট সফলভাবে গৃহীত হয়েছে।';
             feedbackType.value = 'success';
             try {
-                localStorage.setItem(storageKey.value, String(selectedOptionId.value));
+                localStorage.setItem(storageKey.value, String(chosenId));
             } catch {
                 // Ignore storage errors.
             }
         } else if (res.status === 409 && data?.already_voted) {
-            const existingId = data?.poll?.voted_option_id || selectedOptionId.value;
+            const existingId = data?.poll?.voted_option_id || chosenId;
             votedOptionId.value = Number(existingId);
             showResults.value = true;
             feedback.value = data.message || 'আপনি ইতিমধ্যে এই জরিপে ভোট দিয়েছেন।';
@@ -93,11 +125,20 @@ async function submitVote() {
                 // Ignore storage errors.
             }
         } else {
-            showResults.value = res.status === 422 && !localPoll.value.is_open ? true : showResults.value;
+            // Roll back optimistic state on server rejection
+            if (!data?.poll) {
+                localPoll.value = previousPoll;
+            }
+            votedOptionId.value = previousVotedId;
+            showResults.value = res.status === 422 && !localPoll.value.is_open ? true : previousShowResults;
             feedback.value = data?.message || 'ভোট প্রদান করা যায়নি। আবার চেষ্টা করুন।';
             feedbackType.value = 'error';
         }
     } catch {
+        // Roll back optimistic state on network failure
+        localPoll.value = previousPoll;
+        votedOptionId.value = previousVotedId;
+        showResults.value = previousShowResults;
         feedback.value = 'নেটওয়ার্ক ত্রুটির কারণে ভোট দেওয়া যায়নি।';
         feedbackType.value = 'error';
     } finally {

@@ -25,7 +25,7 @@ class NewsApiController extends Controller
         return response()->json([
             'items' => $items,
             'updated_at' => now('UTC')->toIso8601ZuluString(),
-        ]);
+        ])->header('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
     }
 
     public function latest(Request $request): JsonResponse
@@ -35,7 +35,8 @@ class NewsApiController extends Controller
             ->map(fn ($article) => $this->articleService->formatSummary($article))
             ->values();
 
-        return response()->json(['items' => $items]);
+        return response()->json(['items' => $items])
+            ->header('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
     }
 
     public function popular(Request $request): JsonResponse
@@ -55,6 +56,6 @@ class NewsApiController extends Controller
         return response()->json([
             'window' => $window,
             'items' => $items,
-        ]);
+        ])->header('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
     }
 }

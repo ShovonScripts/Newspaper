@@ -138,9 +138,9 @@
     <meta name="twitter:description" content="{{ $twitter['description'] ?? $seoDesc }}">
     <meta name="twitter:image" content="{{ $twitter['image'] ?? url('/images/placeholder-16x9.jpg') }}">
 
-    {{-- JSON-LD Structured Data --}}
+    {{-- JSON-LD Structured Data (JSON_HEX_TAG prevents </script> breakout XSS) --}}
     @foreach ($jsonLdBlocks as $schema)
-        <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
+        <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
     @endforeach
 
     {{-- Zero-FOUC Dark Mode Init --}}

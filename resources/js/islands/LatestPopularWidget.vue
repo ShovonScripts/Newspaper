@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onBeforeUnmount } from 'vue';
 import { toBnDigits } from '../composables/useBanglaDigits';
 
 const props = defineProps({
@@ -20,6 +20,8 @@ const popularCache = ref({
     '7d': null,
 });
 const loadingWindow = ref(false);
+const fetchError = ref('');
+let activeController = null;
 
 const currentItems = computed(() => {
     if (activeTab.value === 'latest') {
@@ -30,23 +32,44 @@ const currentItems = computed(() => {
 });
 
 async function fetchPopular(win) {
+    if (activeController) {
+        activeController.abort();
+    }
+    const controller = new AbortController();
+    activeController = controller;
     loadingWindow.value = true;
+    fetchError.value = '';
     try {
         const res = await fetch(`/api/v1/news/popular?window=${encodeURIComponent(win)}&limit=5`, {
             headers: { Accept: 'application/json' },
+            signal: controller.signal,
         });
-        if (res.ok) {
-            const data = await res.json();
-            if (Array.isArray(data.items)) {
-                popularCache.value[win] = data.items;
-            }
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
         }
-    } catch {
-        // Keep previous state safely.
+        const data = await res.json();
+        if (!controller.signal.aborted && Array.isArray(data.items)) {
+            popularCache.value[win] = data.items;
+        }
+    } catch (error) {
+        if (error?.name === 'AbortError') {
+            return;
+        }
+        fetchError.value = 'জনপ্রিয় সংবাদ লোড করা যায়নি।';
     } finally {
-        loadingWindow.value = false;
+        if (activeController === controller) {
+            activeController = null;
+            loadingWindow.value = false;
+        }
     }
 }
+
+onBeforeUnmount(() => {
+    if (activeController) {
+        activeController.abort();
+        activeController = null;
+    }
+});
 
 async function selectTab(tab) {
     activeTab.value = tab;
@@ -132,8 +155,24 @@ function handleTabKeydown(event) {
 
         <Transition name="morph-panel" mode="out-in">
             <ul :key="`${activeTab}-${popularWindow}`" role="tabpanel" class="divide-y divide-line">
-                <li v-if="loadingWindow" class="px-4 py-6 text-center text-xs text-ink-secondary">
-                    লোড হচ্ছে...
+                <template v-if="loadingWindow">
+                    <li v-for="n in 5" :key="`sk-${n}`" class="flex items-start gap-3 px-3 py-3 animate-pulse" aria-hidden="true">
+                        <span class="w-7 h-7 rounded-full shrink-0 bg-muted mt-0.5"></span>
+                        <div class="flex-1 space-y-2 py-0.5">
+                            <div class="h-3.5 bg-muted rounded w-11/12"></div>
+                            <div class="h-2.5 bg-muted rounded w-1/3"></div>
+                        </div>
+                    </li>
+                </template>
+                <li v-else-if="fetchError" class="px-4 py-6 text-center text-xs text-crimson space-y-2">
+                    <p>{{ fetchError }}</p>
+                    <button
+                        type="button"
+                        @click="fetchPopular(popularWindow)"
+                        class="px-3 py-1 rounded border border-crimson text-crimson hover:bg-crimson hover:text-white transition-colors cursor-pointer font-semibold"
+                    >
+                        আবার চেষ্টা করুন
+                    </button>
                 </li>
                 <template v-else-if="currentItems.length">
                     <li v-for="(item, idx) in currentItems" :key="item.id">
