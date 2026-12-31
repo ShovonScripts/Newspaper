@@ -15,12 +15,19 @@
 | `/` Homepage (Warm Cache) | **9 DB queries** | **0 DB queries** | **-100%** |
 | `/education/40` Article Detail (Warm Cache) | **4 DB queries** | **0 DB queries** | **-100%** |
 | `/national` Category Page (Warm Cache) | **9 DB queries** | **0 DB queries** | **-100%** |
-| `/` Homepage (Cold Cache) | 81 DB queries | 73 DB queries | -9.9% |
+| `/` Homepage (Cold Cache) | 81 DB queries | **44 DB queries** | **-45.7%** |
 | `/latest-news` | 9 DB queries | 5 DB queries | -44.4% |
-| `/admin/analytics/data?days=30` | **80 DB queries** (`21.50 ms`) | **11 DB queries** (`11.18 ms`) | **-86.3% queries / -48% time** |
-| `/admin` Dashboard | 35 DB queries | 22 DB queries | -37.1% |
+| `/admin/analytics/data?days=30` | **80 DB queries** (`21.50 ms`) | **11 DB queries** (`10.21 ms`) | **-86.3% queries / -52.5% time** |
+| `/admin` Dashboard | 35 DB queries | 23 DB queries | -34.3% |
 | `/admin/articles` Index | 17 DB queries | 10 DB queries | -41.2% |
-| `HOME_PAYLOAD` Serialized Cache Size | **888,113 bytes** | **559,318 bytes** | **-328,795 bytes (-37.0%)** |
+| `/admin/media?format=json` | 10 DB queries | **8 DB queries** (stats cached 5m) | **-20%** |
+| `HOME_PAYLOAD` Serialized Cache Size | **888,113 bytes** | **510,358 bytes** | **-377,755 bytes (-42.5%)** |
+
+### 1.1b Live MariaDB 10.4 Verification (`newspaper_db`, `CACHE_STORE=database`)
+
+- All pending migrations including `2026_12_31_000020_add_performance_indexes` executed cleanly (`53.10ms`).
+- Warm-cache `/` rendered in **`47.97 ms`**, `/education/40` in **`24.96 ms`**, `/national` in **`22.59 ms`**, `/api/v1/health` in **`8.07 ms`**.
+- `/admin/analytics/data?days=30` returned **HTTP `200 OK` in `19.88 ms`** (11 app queries) on live MariaDB, confirming the previous MySQL `Unknown column 'impressions'` crash is resolved.
 
 ### 1.2 Frontend Vite Production Bundle
 
@@ -79,6 +86,11 @@
     - `ArticleToolbar.vue`: Throttled scroll progress recalculation with `requestAnimationFrame` to prevent layout thrashing.
 14. **Server Compression (`public/.htaccess`):**  
     Added conditional `<IfModule mod_brotli.c>`, `<IfModule mod_deflate.c>`, and `Header append Vary Accept-Encoding`.
+15. **Wave 2 Enhancements (Live MySQL Verified):**
+    - Batched cold-cache homepage category blocks in `HomePageService::getPayload()` using a single `ROW_NUMBER() OVER (PARTITION BY category_id ...)` query (cold `/` queries: `81 → 44`).
+    - Added responsive `srcset`/`sizes` (`thumb_sm`, `card_md`, `lead_lg`) to `article-card-vertical.blade.php` and `article-card-compact.blade.php`.
+    - Cached `MediaController::buildStats()` via `CacheKeys::ADMIN_MEDIA_STATS` (5 min TTL, observer/controller invalidated) and added `AbortController` cancellation to `AdminDashboard.vue` and `AdminMediaManager.vue`.
+    - Added GitHub Actions CI workflow (`.github/workflows/ci.yml`) covering `composer audit`, `php artisan test`, Laravel cache checks, and `npm run build`.
 
 ---
 

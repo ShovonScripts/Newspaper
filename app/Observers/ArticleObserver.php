@@ -45,6 +45,7 @@ class ArticleObserver
             CacheKeys::FEED_SITEMAP_NEWS,
             CacheKeys::FEED_SITEMAP_IMAGES,
             CacheKeys::ADMIN_NAV_COUNTS,
+            CacheKeys::ADMIN_MEDIA_STATS,
             CacheKeys::article($article->id),
             CacheKeys::articleRelated($article->id),
         ] as $key) {

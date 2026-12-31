@@ -13,6 +13,7 @@ use App\Models\Video;
 use App\Support\CacheKeys;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class HomePageService
@@ -131,21 +132,52 @@ class HomePageService
 
                 $homeCategories = Category::query()->forHome()->get();
                 $categoryBlocks = [];
-                foreach ($homeCategories as $category) {
-                    $articles = Article::query()
-                        ->cardColumns()
-                        ->published()
-                        ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
-                        ->where('category_id', $category->id)
-                        ->orderByDesc('published_at')
-                        ->limit(max(1, (int) $category->home_limit))
-                        ->get();
 
-                    if ($articles->isNotEmpty()) {
-                        $categoryBlocks[] = [
-                            'category' => $category,
-                            'articles' => $articles,
-                        ];
+                if ($homeCategories->isNotEmpty()) {
+                    $homeCatIds = $homeCategories->pluck('id')->all();
+                    $maxLimit = max(1, (int) $homeCategories->max('home_limit'));
+                    $nowStr = now()->toDateTimeString();
+
+                    // Single window-function query fetches top N articles per home category
+                    // (replaces N*4 per-category Eloquent queries on cold cache).
+                    $rankedSub = DB::table('articles')
+                        ->selectRaw(
+                            'id, category_id, ROW_NUMBER() OVER (PARTITION BY category_id ORDER BY published_at DESC, id DESC) as rn'
+                        )
+                        ->whereIn('category_id', $homeCatIds)
+                        ->where('status', 'published')
+                        ->whereNotNull('published_at')
+                        ->where('published_at', '<=', $nowStr)
+                        ->whereNull('deleted_at');
+
+                    $rankedIds = DB::query()
+                        ->fromSub($rankedSub, 'ranked')
+                        ->where('rn', '<=', $maxLimit)
+                        ->pluck('id')
+                        ->all();
+
+                    $groupedArticles = $rankedIds !== []
+                        ? Article::query()
+                            ->cardColumns()
+                            ->whereIn('id', $rankedIds)
+                            ->with(['category:id,name_bn,slug', 'subcategory:id,name_bn,slug', 'featuredImage:id,path,alt_text,caption'])
+                            ->orderByDesc('published_at')
+                            ->orderByDesc('id')
+                            ->get()
+                            ->groupBy('category_id')
+                        : collect();
+
+                    foreach ($homeCategories as $category) {
+                        $articles = ($groupedArticles->get($category->id) ?? collect())
+                            ->take(max(1, (int) $category->home_limit))
+                            ->values();
+
+                        if ($articles->isNotEmpty()) {
+                            $categoryBlocks[] = [
+                                'category' => $category,
+                                'articles' => $articles,
+                            ];
+                        }
                     }
                 }
 

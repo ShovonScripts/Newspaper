@@ -7,11 +7,13 @@ use App\Models\Media;
 use App\Services\ImageOptimizationService;
 use App\Support\ActivityLogger;
 use App\Support\BanglaHelper;
+use App\Support\CacheKeys;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -171,6 +173,7 @@ class MediaController extends Controller
         }
 
         $media->update($data);
+        Cache::forget(CacheKeys::ADMIN_MEDIA_STATS);
         ActivityLogger::log('media.updated', "ছবির তথ্য আপডেট করা হয়েছে: {$media->original_name}", $media);
 
         if ($request->expectsJson()) {
@@ -210,6 +213,7 @@ class MediaController extends Controller
         }
 
         $this->imageService->transformImage($media, $validated);
+        Cache::forget(CacheKeys::ADMIN_MEDIA_STATS);
         $media->refresh();
         $media->load(['uploader:id,name,name_bn', 'articles:id,featured_image_id,title,status']);
         $media->loadCount(['articles', 'galleryItems', 'coverGalleries']);
@@ -246,6 +250,7 @@ class MediaController extends Controller
                 $item->delete();
             }
 
+            Cache::forget(CacheKeys::ADMIN_MEDIA_STATS);
             ActivityLogger::log('media.bulk_deleted', 'মোট '.count($items).'টি ছবি বাল্ক মুছে ফেলা হয়েছে।');
 
             return response()->json([
@@ -256,6 +261,7 @@ class MediaController extends Controller
 
         $folder = (string) ($validated['folder'] ?: 'general');
         $updated = Media::query()->whereIn('id', $ids)->update(['folder' => $folder]);
+        Cache::forget(CacheKeys::ADMIN_MEDIA_STATS);
         $folderBn = Media::FOLDERS[$folder] ?? $folder;
 
         ActivityLogger::log('media.bulk_moved', "মোট {$updated}টি ছবি “{$folderBn}” ফোল্ডারে সরানো হয়েছে।");
@@ -272,6 +278,7 @@ class MediaController extends Controller
         $this->imageService->purgeForPath($media->path);
         Storage::disk($media->disk)->delete($media->path);
         $media->delete();
+        Cache::forget(CacheKeys::ADMIN_MEDIA_STATS);
         ActivityLogger::log('media.deleted', "ছবি মুছে ফেলা হয়েছে: {$name}");
 
         if ($request->expectsJson()) {
@@ -341,6 +348,7 @@ class MediaController extends Controller
         ]);
 
         $this->imageService->preGeneratePresets($media);
+        Cache::forget(CacheKeys::ADMIN_MEDIA_STATS);
         ActivityLogger::log('media.uploaded', "ছবি আপলোড করা হয়েছে: {$media->original_name}", $media);
 
         return $media;
@@ -404,49 +412,58 @@ class MediaController extends Controller
      */
     private function buildStats(): array
     {
-        $totalCount = Media::query()->count();
-        $totalBytes = (int) Media::query()->sum('size_bytes');
-        $unusedCount = Media::query()
-            ->doesntHave('articles')
-            ->doesntHave('galleryItems')
-            ->doesntHave('coverGalleries')
-            ->count();
-        $missingAltCount = Media::query()
-            ->where(fn ($q) => $q->whereNull('alt_text')->orWhere('alt_text', ''))
-            ->count();
+        return Cache::remember(CacheKeys::ADMIN_MEDIA_STATS, now()->addMinutes(5), function (): array {
+            $summary = Media::query()
+                ->selectRaw(
+                    'COUNT(*) as total_count, '.
+                    'COALESCE(SUM(size_bytes), 0) as total_bytes, '.
+                    "SUM(CASE WHEN alt_text IS NULL OR alt_text = '' THEN 1 ELSE 0 END) as missing_alt_count"
+                )
+                ->first();
 
-        $folderCounts = Media::query()
-            ->select('folder', DB::raw('COUNT(*) as total'))
-            ->groupBy('folder')
-            ->pluck('total', 'folder')
-            ->map(fn ($c) => (int) $c)
-            ->all();
+            $totalCount = (int) ($summary?->total_count ?? 0);
+            $totalBytes = (int) ($summary?->total_bytes ?? 0);
+            $missingAltCount = (int) ($summary?->missing_alt_count ?? 0);
 
-        $months = Media::query()
-            ->select('path')
-            ->orderByDesc('id')
-            ->limit(500)
-            ->pluck('path')
-            ->map(function (string $path): ?string {
-                return preg_match('/\/(\d{4}-\d{2})\//', $path, $m) ? $m[1] : null;
-            })
-            ->filter()
-            ->unique()
-            ->values()
-            ->take(18)
-            ->all();
+            $unusedCount = Media::query()
+                ->doesntHave('articles')
+                ->doesntHave('galleryItems')
+                ->doesntHave('coverGalleries')
+                ->count();
 
-        return [
-            'total_count' => $totalCount,
-            'total_count_bn' => BanglaHelper::toBnDigits($totalCount),
-            'total_size_human' => $this->formatBytes($totalBytes),
-            'unused_count' => $unusedCount,
-            'unused_count_bn' => BanglaHelper::toBnDigits($unusedCount),
-            'missing_alt_count' => $missingAltCount,
-            'missing_alt_count_bn' => BanglaHelper::toBnDigits($missingAltCount),
-            'folder_counts' => $folderCounts,
-            'months' => $months,
-        ];
+            $folderCounts = Media::query()
+                ->select('folder', DB::raw('COUNT(*) as total'))
+                ->groupBy('folder')
+                ->pluck('total', 'folder')
+                ->map(fn ($c) => (int) $c)
+                ->all();
+
+            $months = Media::query()
+                ->select('path')
+                ->orderByDesc('id')
+                ->limit(500)
+                ->pluck('path')
+                ->map(function (string $path): ?string {
+                    return preg_match('/\/(\d{4}-\d{2})\//', $path, $m) ? $m[1] : null;
+                })
+                ->filter()
+                ->unique()
+                ->values()
+                ->take(18)
+                ->all();
+
+            return [
+                'total_count' => $totalCount,
+                'total_count_bn' => BanglaHelper::toBnDigits($totalCount),
+                'total_size_human' => $this->formatBytes($totalBytes),
+                'unused_count' => $unusedCount,
+                'unused_count_bn' => BanglaHelper::toBnDigits($unusedCount),
+                'missing_alt_count' => $missingAltCount,
+                'missing_alt_count_bn' => BanglaHelper::toBnDigits($missingAltCount),
+                'folder_counts' => $folderCounts,
+                'months' => $months,
+            ];
+        });
     }
 
     private function formatBytes(int $bytes): string

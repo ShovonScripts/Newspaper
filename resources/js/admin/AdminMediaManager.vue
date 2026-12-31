@@ -28,6 +28,7 @@ const sort = ref('latest');
 const viewMode = ref('grid'); // grid | list
 const isLoading = ref(false);
 let searchTimer = null;
+let mediaController = null;
 
 // Upload Queue State
 const showUploadPanel = ref(false);
@@ -83,6 +84,11 @@ function formatFileSize(bytes) {
 }
 
 async function fetchMedia(page = 1) {
+    if (mediaController) {
+        mediaController.abort();
+    }
+    const controller = new AbortController();
+    mediaController = controller;
     isLoading.value = true;
     try {
         const params = new URLSearchParams({
@@ -96,15 +102,22 @@ async function fetchMedia(page = 1) {
         });
         const res = await fetch(`/admin/media?${params.toString()}`, {
             headers: { Accept: 'application/json' },
+            signal: controller.signal,
         });
-        if (res.ok) {
+        if (res.ok && !controller.signal.aborted) {
             const data = await res.json();
             items.value = data.items || [];
             pagination.value = data.pagination || { current_page: 1, last_page: 1, total: 0 };
             if (data.stats) stats.value = data.stats;
         }
+    } catch (error) {
+        if (error?.name === 'AbortError') return;
+        showToast('মিডিয়া লোড করতে সমস্যা হয়েছে।', 'error');
     } finally {
-        isLoading.value = false;
+        if (mediaController === controller) {
+            mediaController = null;
+            isLoading.value = false;
+        }
     }
 }
 
@@ -494,6 +507,12 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     window.removeEventListener('paste', onGlobalPaste);
+    clearTimeout(searchTimer);
+    clearTimeout(toastTimer);
+    if (mediaController) {
+        mediaController.abort();
+        mediaController = null;
+    }
     clearQueue();
 });
 </script>

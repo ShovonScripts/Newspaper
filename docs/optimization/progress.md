@@ -30,6 +30,13 @@ Status legend: `[ ]` Not started · `[~]` In progress · `[x]` Completed and ver
 - [x] **Task E1:** Add `mod_brotli` / `mod_deflate` compression rules to `public/.htaccess`
 - [x] **Task E2:** Full test suite, production cache verification, before/after benchmark & final report (`docs/optimization/03-final-optimization-report.md`)
 
+## Wave 2 — Live MySQL Migration, Cold-Cache Batching, Card `srcset`, Admin Hardening & CI
+- [x] **Task W1:** Run `php artisan migrate --force` on live MariaDB `newspaper_db` and verify live query timings
+- [x] **Task W2:** Batch cold-cache homepage category queries with `ROW_NUMBER() OVER (PARTITION BY category_id ...)` (`81 → 44` cold queries)
+- [x] **Task W3:** Add responsive `srcset`/`sizes` to `article-card-vertical.blade.php` and `article-card-compact.blade.php`
+- [x] **Task W4:** Cache `MediaController::buildStats()` (`CacheKeys::ADMIN_MEDIA_STATS`) + add `AbortController` to `AdminDashboard.vue` & `AdminMediaManager.vue`
+- [x] **Task W5:** Add GitHub Actions CI workflow (`.github/workflows/ci.yml`)
+
 ---
 
 ## Completed Task Log

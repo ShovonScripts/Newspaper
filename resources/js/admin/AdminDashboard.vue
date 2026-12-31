@@ -30,6 +30,7 @@ let clockTimer = null;
 let pollTimer = null;
 let searchTimer = null;
 let toastTimer = null;
+let dashboardController = null;
 
 // Quick Draft Composer state
 const showQuickDraft = ref(false);
@@ -64,6 +65,12 @@ function updateClock() {
 }
 
 async function fetchDashboard(silent = false) {
+    if (dashboardController) {
+        dashboardController.abort();
+    }
+    const controller = new AbortController();
+    dashboardController = controller;
+
     if (!silent) isRefreshing.value = true;
     try {
         const params = new URLSearchParams({
@@ -75,14 +82,19 @@ async function fetchDashboard(silent = false) {
 
         const res = await fetch(`${props.urls.data}?${params.toString()}`, {
             headers: { Accept: 'application/json' },
+            signal: controller.signal,
         });
-        if (res.ok) {
+        if (res.ok && !controller.signal.aborted) {
             data.value = await res.json();
         }
-    } catch {
+    } catch (error) {
+        if (error?.name === 'AbortError') return;
         if (!silent) showToast('ডাটা রিফ্রেশ করতে সমস্যা হয়েছে।', 'error');
     } finally {
-        if (!silent) isRefreshing.value = false;
+        if (dashboardController === controller) {
+            dashboardController = null;
+            if (!silent) isRefreshing.value = false;
+        }
     }
 }
 
@@ -230,6 +242,10 @@ onBeforeUnmount(() => {
     clearInterval(pollTimer);
     clearTimeout(searchTimer);
     clearTimeout(toastTimer);
+    if (dashboardController) {
+        dashboardController.abort();
+        dashboardController = null;
+    }
 });
 </script>
 

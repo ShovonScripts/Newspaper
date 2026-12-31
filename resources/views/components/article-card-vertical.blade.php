@@ -1,7 +1,11 @@
 @php
-    $imgSrc = $article->featuredImage?->path
-        ? "/img/resize/card_md/{$article->featuredImage->path}"
+    $imgPath = $article->featuredImage?->path;
+    $imgSrc = $imgPath
+        ? "/img/resize/card_md/{$imgPath}"
         : '/images/placeholder-16x9.jpg';
+    $imgSrcset = $imgPath
+        ? "/img/resize/thumb_sm/{$imgPath} 160w, /img/resize/card_md/{$imgPath} 400w, /img/resize/lead_lg/{$imgPath} 640w"
+        : null;
     $showExcerpt = $showExcerpt ?? false;
     $showTime = $showTime ?? true;
     $publishedAt = $article->published_at ?? $article->created_at;
@@ -10,6 +14,10 @@
     <a href="{{ $article->url }}" class="block overflow-hidden rounded bg-muted aspect-video">
         <img
             src="{{ $imgSrc }}"
+            @if ($imgSrcset)
+                srcset="{{ $imgSrcset }}"
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 300px"
+            @endif
             alt="{{ $article->featuredImage?->alt_text ?: $article->title }}"
             width="400"
             height="225"
